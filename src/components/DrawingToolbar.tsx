@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Trash2, X, Lock, Unlock, Eye, EyeOff, Droplet, Star } from 'lucide-react';
+import { Copy, Trash2, X, Lock, Unlock, Eye, EyeOff, Droplet, Pencil, Star } from 'lucide-react';
 
 const PALETTE = [
   '#22c55e', '#10b981', '#06b6d4', '#3b82f6', '#8b5cf6',
@@ -27,6 +27,8 @@ interface DrawingToolbarProps {
   onDelete: () => void;
   onClone: () => void;
   onClose: () => void;
+  /** Only for drawings with a text. */
+  onEditText?: () => void;
   style?: React.CSSProperties;
 }
 
@@ -35,7 +37,7 @@ type Panel = null | 'color' | 'width' | 'opacity';
 export default function DrawingToolbar({
   color, lineWidth, opacity = 1, locked = false, visible = true,
   onUpdate, onColorChange, onLineWidthChange,
-  onDelete, onClone, onClose, style,
+  onDelete, onClone, onClose, onEditText, style,
 }: DrawingToolbarProps) {
   const [panel, setPanel] = useState<Panel>(null);
   const [favs, setFavs] = useState<string[]>(() => loadFavs());
@@ -154,16 +156,18 @@ export default function DrawingToolbar({
 
       {/* === MAIN TOOLBAR === */}
       <div
-        className="flex items-center gap-0.5 px-1.5 py-1.5 rounded-2xl"
+        className="flex items-center gap-0.5 overflow-x-auto px-1.5 py-1.5 rounded-2xl scrollbar-none"
         style={{
           background: 'linear-gradient(180deg, hsl(var(--card-bg) / 0.92), hsl(var(--background) / 0.95))',
           backdropFilter: 'blur(20px) saturate(160%)',
           WebkitBackdropFilter: 'blur(20px) saturate(160%)',
           border: '1px solid hsl(var(--border-color))',
           boxShadow: '0 8px 32px -8px hsl(var(--foreground) / 0.18), 0 0 0 0.5px hsl(var(--background) / 0.4) inset, 0 0 24px -10px hsl(142 76% 45% / 0.18)',
-          maxWidth: 'calc(100vw - 1rem)',
+          maxWidth: '100%',
         }}
       >
+        {onEditText && <IconBtn onClick={onEditText} title="Change the text"><Pencil className="w-4 h-4" /></IconBtn>}
+
         {/* Color */}
         <button
           onClick={() => setPanel(panel === 'color' ? null : 'color')}

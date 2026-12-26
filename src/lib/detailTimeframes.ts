@@ -1,5 +1,4 @@
-import { getMarketOpenCloseUtc } from '@/lib/marketHours';
-import { getMarketStatus, type MarketRegion } from '@/lib/tradingCalendar';
+import { stockSession, type MarketRegion } from '@/lib/tradingCalendar';
 
 export interface OHLCVCandle {
   time: number;
@@ -45,8 +44,8 @@ export function nextLiveBar(last: OHLCVCandle, price: number, bucketSeconds: num
   let anchor = 0;
   if (stockRegion) {
     const nowMs = nowSec * 1000;
-    const session = getMarketOpenCloseUtc(stockRegion, nowMs);
-    if (!getMarketStatus(stockRegion, nowMs).open || nowMs < session.open || nowMs >= session.close) return null;
+    const session = stockSession(nowMs, stockRegion);
+    if (!session || nowMs < session.open || nowMs >= session.close) return null;
     // Match session-aligned history (09:15 IST / 09:30 New York), not epoch hours.
     anchor = session.open / 1000;
   }

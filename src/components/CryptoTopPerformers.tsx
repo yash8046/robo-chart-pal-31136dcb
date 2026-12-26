@@ -5,16 +5,7 @@ import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { StockCard, type StockGridItem } from '@/components/StockGridSection';
 import BannerAdSlot from '@/components/ads/BannerAdSlot';
-
-const STORAGE_KEY = 'crypto-watchlist-favorites';
-
-function loadFavorites(): string[] {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) return JSON.parse(stored);
-  } catch {}
-  return ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT'];
-}
+import { useWatchlist } from '@/hooks/useWatchlist';
 
 interface Ticker {
   symbol: string;
@@ -26,7 +17,7 @@ interface Ticker {
 
 export default function CryptoTopPerformers({ onSelect }: { onSelect?: (symbol: string) => void }) {
   const { usdToInr } = useCryptoStore(useShallow((s) => ({ usdToInr: s.usdToInr })));
-  const favorites = useMemo(() => loadFavorites(), []);
+  const favorites = useWatchlist('crypto').items as string[];
   const priceMap = useLiveCryptoPrices(favorites);
 
   const tickers: Ticker[] = useMemo(() => {

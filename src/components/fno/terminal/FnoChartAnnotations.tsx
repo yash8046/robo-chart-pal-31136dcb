@@ -16,6 +16,8 @@ export interface LimitOrderLine {
   price: number;
   lots: number;
   isAmo?: boolean;
+  /** Stop-loss or target of a position instead of an order, e.g. "SL". */
+  label?: string;
 }
 
 export interface ChartPositionLine {
@@ -191,10 +193,10 @@ export default function FnoChartAnnotations({
                 <button
                   type="button"
                   {...dragProps(o.id, o.price)}
-                  aria-label={`${buy ? 'Buy' : 'Sell'} limit ${o.lots} lot at ${price.toFixed(2)}. Drag to change the price`}
+                  aria-label={`${o.label ?? `${buy ? 'Buy' : 'Sell'} limit ${o.lots} lot`} at ${price.toFixed(2)}. Drag to change the price`}
                   className={cn(pill, 'cursor-ns-resize gap-1 pl-2.5 pr-1.5')}
                 >
-                  {at.off}{buy ? 'Buy' : 'Sell'} {o.lots}{o.isAmo ? ' AMO' : ''}
+                  {at.off}{o.label ?? `${buy ? 'Buy' : 'Sell'} ${o.lots}${o.isAmo ? ' AMO' : ''}`}
                   <GripVertical className="h-3 w-3 opacity-80" aria-hidden />
                   {price.toFixed(2)}
                 </button>
@@ -202,7 +204,7 @@ export default function FnoChartAnnotations({
                   <button
                     type="button"
                     onClick={() => onCancelLimit(o.id)}
-                    aria-label={`Cancel ${buy ? 'buy' : 'sell'} limit at ${o.price.toFixed(2)}`}
+                    aria-label={o.label ? `Remove ${o.label}` : `Cancel ${buy ? 'buy' : 'sell'} limit at ${o.price.toFixed(2)}`}
                     className={cn(pill, 'w-8 justify-center border-l border-black/25')}
                   >
                     <X className="h-3.5 w-3.5" />

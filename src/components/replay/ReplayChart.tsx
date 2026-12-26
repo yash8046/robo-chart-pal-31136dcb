@@ -1,7 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CandlestickSeries, createChart, createSeriesMarkers, HistogramSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type Time } from 'lightweight-charts';
+import { CandlestickSeries, createChart, createSeriesMarkers, HistogramSeries, type IChartApi, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type Time } from 'lightweight-charts';
 import { BarChart3, Crosshair, Minus, TrendingUp, Undo2, Redo2, Settings2 } from 'lucide-react';
 import ChartReadout from '@/components/chart/ChartReadout';
+import FnoChartAnnotations, { type ChartPositionLine, type LimitOrderLine } from '@/components/fno/terminal/FnoChartAnnotations';
 import ChartSettingsSheet from '@/components/chart/ChartSettingsSheet';
 import { chartLookOptions, useChartAnnotations, useChartLook } from '@/hooks/useChartLook';
 import { chartScope, chartSettings, readoutPrice, volumeColor } from '@/lib/chartSettings';
@@ -13,7 +14,7 @@ import ChartDrawingTools from '@/components/ChartDrawingTools';
 import IndicatorManagerModal from '@/components/IndicatorManagerModal';
 import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
-import { syncIndicators } from '@/lib/chartIndicatorRenderer';
+import { syncIndicators, type IndicatorSeriesMap } from '@/lib/chartIndicatorRenderer';
 import { replayChartTimestamps, validReplayChartBars } from '@/lib/replay/chartData';
 import { visibleReplayBars } from '../../../supabase/functions/_shared/replay/engine';
 import type { ReplayBar, ReplayContract, ReplayDataset } from '../../../supabase/functions/_shared/replay/types';
@@ -35,6 +36,8 @@ const makeReplayPriceFormatter = () => (p: number) => {
   }
   return `₹${p.toFixed(2)}`;
 };
+// On the candles and not chart-wide (`localization`): there it also turned an RSI of 61 into ₹61.
+const priceFormat = () => ({ type: 'custom' as const, minMove: 0.01, formatter: makeReplayPriceFormatter() });
 const compactVolume = (v: number) => {
   const n = Number(v);
   if (!Number.isFinite(n)) return '—';
@@ -45,23 +48,29 @@ const compactVolume = (v: number) => {
   return String(Math.round(n));
 };
 
-/** Open positions on the charted contract, for on-chart entry lines + P&L badge. */
-export interface ChartPosition { id: string; side: 'buy' | 'sell'; lots: number; entry: number }
+/** What can be touched on the chart: the open position, waiting orders, its stop-loss and target. */
+export interface ReplayMarks {
+  position: ChartPositionLine | null;
+  lines: LimitOrderLine[];
+  onMove: (id: string, price: number) => void;
+  onRemove: (id: string) => void;
+  draftLimit: number | null;
+  onDraftLimit: (price: number) => void;
+}
 /** A ledger action plotted on the chart: entry or exit at a bar, exits carry the realized P&L. */
 export interface ChartFill { time: number; side: 'buy' | 'sell'; kind: 'entry' | 'exit'; lots: number; pnl?: number }
 
-function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced, positions = [], pnl = null, netLots = 0, fills = [], contextBars = [], timeframeControls }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; timeframe: number; userId: string; advanced: boolean; positions?: ChartPosition[]; pnl?: number | null; netLots?: number; fills?: ChartFill[]; contextBars?: ReplayBar[]; /** Phone layout: timeframes share the tool row, so tools collapse to icons. */ timeframeControls?: ReactNode }) {
+function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced, marks, fills = [], contextBars = [], timeframeControls, header }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; timeframe: number; userId: string; advanced: boolean; marks: ReplayMarks; fills?: ChartFill[]; contextBars?: ReplayBar[]; /** Phone layout: timeframes share the tool row, so tools collapse to icons. */ timeframeControls?: ReactNode; /** Contract and price in the corner of the chart. */ header?: ReactNode }) {
   const container = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<IChartApi | null>(null);
   const [series, setSeries] = useState<ISeriesApi<'Candlestick'> | null>(null);
   const volume = useRef<ISeriesApi<'Histogram'> | null>(null);
   const { settings, colors } = useChartLook({ chart: api, series, volume: api && volume.current, element: container });
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const priceLines = useRef<Map<string, IPriceLine>>(new Map());
   const disposed = useRef(false);
-  const indicatorSeries = useRef<Map<string, ISeriesApi<never>[]>>(new Map());
+  const indicatorSeries = useRef<IndicatorSeriesMap>(new Map());
   const drawings = useChartDrawings(`replay:${userId}:${dataset.id}:${contract.id}`);
-  const indicators = useChartIndicators();
+  const indicators = useChartIndicators('replay');
   const [indicatorsOpen, setIndicatorsOpen] = useState(false);
   const bars = useMemo(() => validReplayChartBars(replayChartTimestamps([...contextBars.filter(b => b.time < (dataset.underlyingReference[0]?.time ?? 0)), ...visibleReplayBars(contract, timestamp, timeframe, dataset.intervalSeconds)], timeframe, dataset.intervalSeconds)), [contract, timestamp, timeframe, dataset.intervalSeconds, dataset.underlyingReference, contextBars]);
   const last = useRef<{ dataset: string; contract: string; timeframe: number; length: number; first?: number; colors?: string }>({ dataset: '', contract: '', timeframe: 0, length: 0 });
@@ -91,10 +100,9 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
       // Fixed spacing: a lone opening bar is never stretched across the chart.
       timeScale: { ...look.timeScale, timeVisible: true, secondsVisible: false, barSpacing: BAR_SPACING, minBarSpacing: 2, rightOffset: RIGHT_OFFSET, shiftVisibleRangeOnNewBar: true },
       rightPriceScale: { ...look.rightPriceScale, scaleMargins: { top: 0.08, bottom: 0.18 } },
-      localization: { ...look.localization, priceFormatter: makeReplayPriceFormatter() },
     } as never);
     chart = created;
-    const candles = created.addSeries(CandlestickSeries, priceSeriesOptions('candles'));
+    const candles = created.addSeries(CandlestickSeries, { ...priceSeriesOptions('candles'), priceFormat: priceFormat() });
     // Volume lives on its own overlay scale in the bottom ~14% band and never prints a value
     // or price line on the price axis (that label read as a stray "₹1000" level).
     // Match LIVE chart exactly: 25% volume strip at the bottom of the SAME
@@ -118,7 +126,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     return () => {
       disposed.current = true;
       resizeObserver.disconnect(); cancelAnimationFrame(frame);
-      indicatorSeries.current.clear(); volume.current = null; priceLines.current.clear(); fillMarkers.current = null;
+      indicatorSeries.current.clear(); volume.current = null; fillMarkers.current = null;
       const old = chart;
       requestAnimationFrame(() => old?.remove());
     };
@@ -150,19 +158,6 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     last.current = { dataset: dataset.id, contract: contract.id, timeframe, length: bars.length, first: bars[0]?.time, colors };
     if (indicators.indicators.length || indicatorSeries.current.size) syncIndicators(api, indicators.indicators, bars.map(bar => ({ ...bar, volume: bar.volume ?? 0 })), indicatorSeries.current);
   }, [api, series, bars, timeframe, contract.id, dataset.id, indicators.indicators, colors]);
-
-  // Dashed entry line + axis label for each open position on the charted contract (reconciled by id).
-  useEffect(() => {
-    if (!series || disposed.current) return;
-    const lines = priceLines.current;
-    const wanted = new Map(positions.map(p => [p.id, p]));
-    for (const [id, line] of [...lines]) if (!wanted.has(id)) { try { series.removePriceLine(line); } catch { /* series gone */ } lines.delete(id); }
-    for (const p of positions) {
-      const opts = { price: p.entry, color: p.side === 'buy' ? cssColor('--gain') : cssColor('--loss'), lineWidth: 1 as const, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: `${p.side === 'buy' ? '+' : '-'}${p.lots} lot${p.lots > 1 ? 's' : ''}` };
-      const existing = lines.get(p.id);
-      if (existing) existing.applyOptions(opts); else lines.set(p.id, series.createPriceLine(opts));
-    }
-  }, [series, positions]);
 
   // Entry/exit markers at the bars where ledger actions happened; exits carry the P&L badge.
   const fillMarkers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
@@ -196,12 +191,12 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   // live-chart treatment. Without this the axis sticks at ₹ until a chart
   // rebuild, which never happens inside a replay session.
   useEffect(() => {
-    if (!api) return;
-    const refresh = () => { try { api.applyOptions({ localization: { priceFormatter: makeReplayPriceFormatter() } }); } catch {} };
+    if (!series) return;
+    const refresh = () => { try { series.applyOptions({ priceFormat: priceFormat() }); } catch {} };
     const u1 = subscribeToCurrency(() => refresh());
     const u2 = subscribeToRate(() => refresh());
     return () => { try { u1(); } catch {} try { u2(); } catch {} };
-  }, [api]);
+  }, [series]);
   // No countdown: replay time runs at the speed of the cursor, not of the clock.
   useChartAnnotations({ series, element: container, bars, barSeconds: timeframe, live: false, format: readoutPrice, settings });
   const compact = !!timeframeControls;
@@ -220,14 +215,12 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     </div>
     <div className="relative min-h-0 flex-1 overscroll-contain touch-none" data-replay-chart style={chartScope(settings)}>
       <div ref={container} className="absolute inset-0" />
-      <ChartReadout chart={api} bars={bars} onlyTouched={netLots !== 0} className={netLots !== 0 ? 'top-10' : undefined} />
-      {netLots !== 0 && <div className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-2 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-semibold shadow-sm">
-        <span className={netLots > 0 ? 'text-gain' : 'text-loss'}>{netLots > 0 ? '+' : ''}{netLots} lot{Math.abs(netLots) > 1 ? 's' : ''}</span>
-        {pnl !== null && <span className={pnl >= 0 ? 'text-gain' : 'text-loss'}>{inr(pnl)}</span>}
-      </div>}
+      {header && <div className="absolute left-2.5 top-2 z-10 max-w-[calc(100%-5rem)]">{header}</div>}
+      <ChartReadout chart={api} bars={bars} onlyTouched={!!header} className={header ? 'top-[52px]' : undefined} />
       <div className="absolute inset-0" style={{ pointerEvents: drawings.drawingMode === 'none' ? 'none' : 'auto' }}>
-        <ChartOverlay chart={api} series={series} drawingMode={drawings.drawingMode} drawingModeRef={drawings.drawingModeRef} drawings={drawings.drawings} onAddDrawing={drawings.addDrawing} onFinishDrawing={drawings.finishDrawing} onRemoveDrawing={drawings.removeDrawing} onUpdateDrawing={drawings.updateDrawing} onCommitDragUndo={drawings.commitDragUndo} candleData={bars} />
+        <ChartOverlay chart={api} series={series} drawingMode={drawings.drawingMode} drawingModeRef={drawings.drawingModeRef} drawings={drawings.drawings} onAddDrawing={drawings.addDrawing} onFinishDrawing={drawings.finishDrawing} onRemoveDrawing={drawings.removeDrawing} onUpdateDrawing={drawings.updateDrawing} candleData={bars} />
       </div>
+      {api && series && drawings.drawingMode === 'none' && <FnoChartAnnotations chart={api} series={series} tickSize={contract.tickSize} orders={marks.lines} onModifyLimit={marks.onMove} onCancelLimit={marks.onRemove} draftLimit={marks.draftLimit} onDraftLimitChange={marks.onDraftLimit} position={marks.position} marketOpen />}
     </div>
     <ChartSettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     <IndicatorManagerModal open={indicatorsOpen} onClose={() => setIndicatorsOpen(false)} indicators={indicators.indicators} favorites={indicators.favorites} recent={indicators.recent} onAdd={indicators.addIndicator} onToggle={indicators.toggleIndicator} onRemove={indicators.removeIndicator} onUpdateParams={indicators.updateIndicatorParams} onToggleFavorite={indicators.toggleFavorite} />

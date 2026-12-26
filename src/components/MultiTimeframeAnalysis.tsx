@@ -4,7 +4,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateTechnicalSummary, type TechnicalSummaryResult } from '@/lib/technicalSummaryEngine';
 import { filterTimeframesByConviction } from '@/lib/analysis/marketRegimeClassifier';
 import type { OHLCV } from '@/lib/technicalIndicators';
-import { getMarketStatus, getNextTradingDay } from '@/lib/tradingCalendar';
+import { getMarketStatus, getNextTradingDay, stockSession } from '@/lib/tradingCalendar';
 
 type TFKey = '5m' | '15m' | '30m' | '1H' | '2H' | '4H' | '1D' | '1W' | '1M' | '3M' | '6M' | '1Y';
 
@@ -82,23 +82,14 @@ type SessionState = {
 
 function getMarketSession(region: 'IN' | 'US'): SessionState {
   const now = new Date();
-  // Convert to market local time
   const tz = region === 'IN' ? 'Asia/Kolkata' : 'America/New_York';
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false,
-  }).formatToParts(now);
-  const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10);
-  const minute = parseInt(parts.find(p => p.type === 'minute')?.value || '0', 10);
-  const mins = hour * 60 + minute;
-  // Market hours (local)
-  const open = region === 'IN' ? 9 * 60 + 15 : 9 * 60 + 30;   // 9:15 IST or 9:30 ET
-  const close = region === 'IN' ? 15 * 60 + 30 : 16 * 60;     // 15:30 IST or 16:00 ET
+  const session = stockSession(now.getTime(), region);
 
   const day = getMarketStatus(region);
   let reason: SessionState['reason'] = 'after-hours';
   if (day.reason !== 'open') reason = day.reason;
-  else if (mins < open) reason = 'pre-market';
-  else if (mins < close) reason = 'open';
+  else if (session && now.getTime() < session.open) reason = 'pre-market';
+  else if (session && now.getTime() < session.close) reason = 'open';
 
   // Holidays are skipped, so the banner names the day the market really opens.
   const nextSessionLabel = reason === 'pre-market' ? 'today' : new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long' })

@@ -12,7 +12,8 @@
  *   • time remaining until market close, or until the next session opens
  *   • age of the underlying market data
  */
-import { getMarketOpenCloseUtc } from '@/lib/marketHours';
+import { isStockSessionOpen, stockSession } from '@/lib/tradingCalendar';
+import { nextStockSessionOpen } from '../../supabase/functions/_shared/tradingCalendar';
 
 export type AssetClass = 'crypto' | 'stock';
 export type MarketRegion = 'IN' | 'US';
@@ -89,23 +90,14 @@ export function detectMarketSession(
   now = Date.now(),
 ): MarketSession {
   if (assetClass === 'crypto') return 'always_open';
+  if (isStockSessionOpen(now, region)) return 'open';
   if (isWeekend(now, TZ[region])) return 'weekend';
-  const { open, close } = getMarketOpenCloseUtc(region, now);
-  if (now < open) return 'pre_market';
-  if (now > close) return 'after_hours';
-  return 'open';
+  const session = stockSession(now, region);
+  return session && now < session.open ? 'pre_market' : 'after_hours';
 }
 
-/** ms until the next session open (skipping weekends). */
-function msUntilNextOpen(region: MarketRegion, now: number): number {
-  for (let d = 0; d <= 5; d++) {
-    const ref = now + d * 24 * HOUR;
-    if (isWeekend(ref, TZ[region])) continue;
-    const { open } = getMarketOpenCloseUtc(region, ref);
-    if (open > now) return open - now;
-  }
-  return 24 * HOUR;
-}
+/** ms until the next session open, past weekends and holidays. */
+const msUntilNextOpen = (region: MarketRegion, now: number) => (nextStockSessionOpen(now, region) ?? now + 24 * HOUR) - now;
 
 function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));
@@ -130,7 +122,7 @@ export function calculateAnalysisExpiry(input: ExpiryInput): ExpiryResult {
   } else if (session === 'open') {
     const c = EXPIRY_CONFIG.equityOpen;
     ttl = clamp(c.base * c.volatilityMultiplier[regime], c.min, c.max);
-    const { close } = getMarketOpenCloseUtc(region, now);
+    const close = stockSession(now, region)?.close ?? now;
     const untilClose = close - now + EXPIRY_CONFIG.closeBufferAfterBell;
     if (untilClose > 0 && untilClose < ttl) {
       ttl = Math.max(EXPIRY_CONFIG.equityOpen.min, untilClose);

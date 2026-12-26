@@ -3,11 +3,12 @@
 // and (mirrored in the edge function) by the notification cron.
 
 import { stockMiddayMinute } from '../../supabase/functions/_shared/notifications/timing';
+import { istDate, sessionCloseMs, sessionOpenMs } from '../../supabase/functions/_shared/options/instruments';
 
-export type MarketId = 'IN' | 'US' | 'CRYPTO';
+export type MarketId = 'IN' | 'FNO' | 'MCX' | 'US' | 'CRYPTO';
 
 export const MARKET_SESSIONS: Record<
-  Exclude<MarketId, 'CRYPTO'>,
+  'IN' | 'US',
   { openH: number; openM: number; closeH: number; closeM: number; zone: string; label: string; emoji: string }
 > = {
   IN: { openH: 9, openM: 15, closeH: 15, closeM: 30, zone: 'Asia/Kolkata', label: 'Indian Stocks (NSE/BSE)', emoji: '🇮🇳' },
@@ -16,6 +17,8 @@ export const MARKET_SESSIONS: Record<
 
 export const MARKET_LABELS: Record<MarketId, { label: string; emoji: string }> = {
   IN: { label: 'Indian Stocks (NSE/BSE)', emoji: '🇮🇳' },
+  FNO: { label: 'F&O (NSE/BSE)', emoji: '📈' },
+  MCX: { label: 'Commodities (MCX)', emoji: '🪙' },
   US: { label: 'US Stocks', emoji: '🇺🇸' },
   CRYPTO: { label: 'Crypto (24/7)', emoji: '₿' },
 };
@@ -111,6 +114,21 @@ export function getStockMarketSlots(market: 'IN' | 'US', userTz: string, refUtcM
     localTime: fmtTime(utcMs, userTz) + dayOffsetLabel(utcMs, userTz, refUtcMs),
   }));
 }
+
+/** Opening and closing of F&O and commodities; the closing time moves with the exchange, so it is read from the calendar. */
+export function getDerivativeSlots(market: 'FNO' | 'MCX', userTz: string, refUtcMs = Date.now()): ScheduledSlot[] {
+  const exchange = market === 'MCX' ? 'MCX' as const : 'NSE' as const;
+  const day = istDate(refUtcMs);
+  const slots: [string, string, number][] = [
+    ['open', 'At market open', sessionOpenMs(exchange, day)],
+    ['close', 'At market close', sessionCloseMs({ exchange, kind: 'commodity' }, day)],
+  ];
+  return slots.map(([id, label, utcMs]) => ({ id, label, utcMs, localTime: fmtTime(utcMs, userTz) + dayOffsetLabel(utcMs, userTz, refUtcMs) }));
+}
+
+/** The times a user can choose for a market. */
+export const getMarketSlots = (market: MarketId, userTz: string, refUtcMs = Date.now()): ScheduledSlot[] =>
+  market === 'CRYPTO' ? getCryptoScheduledSlots(userTz, refUtcMs) : market === 'IN' || market === 'US' ? getStockMarketSlots(market, userTz, refUtcMs) : getDerivativeSlots(market, userTz, refUtcMs);
 
 /**
  * Crypto runs 24/7, so scheduled notifications are anchored to the user's local

@@ -2,18 +2,22 @@
 // replay the underlying's completed candles; futures/option bars come from the shared model
 // with live contract specs, so the same OptionChainTable serves live and replay.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { CalendarDays, ChevronDown, Loader2, Pause, Play, RotateCcw, SkipBack, SkipForward, Minus, Plus, Trash2, History, ClipboardList, CandlestickChart, GitBranch, X } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CandlestickChart, ChevronsUpDown, CircleHelp, ClipboardList, Gauge, GitBranch, History, Loader2, Minus, Pause, Play, Plus, Rewind, Settings2, SkipBack, SkipForward, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { promptAuth } from '@/lib/guestMode';
 import { AppSelect } from '@/components/ui/app-select';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Segmented } from '@/components/ui/segmented';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import ReplayChart, { type ChartFill, type ChartPosition } from '@/components/replay/ReplayChart';
-import ReplayPositions, { replayMoney, replayTime } from '@/components/replay/ReplayPositions';
+import ReplayChart, { type ChartFill, type ReplayMarks } from '@/components/replay/ReplayChart';
+import ReplayPositions, { replayMoney, replayTime, signedMoney } from '@/components/replay/ReplayPositions';
+import ReplaySettingsSheet from '@/components/replay/ReplaySettingsSheet';
+import { ReplayContractSheet, ReplayGuideSheet, ReplaySeekSheet, ReplaySessionsSheet, ReplaySpeedSheet } from '@/components/replay/ReplaySheets';
+import { haptics } from '@/lib/haptics';
+import { changeTone } from '@/lib/change';
 import OptionChainTable from '@/components/fno/OptionChainTable';
 import '@/components/replay/replay.css';
 import { useAuth } from '@/contexts/AuthContext';
@@ -22,7 +26,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { replayInstrumentOptions, useFnoRuntimeConfig } from '@/lib/fno/config';
 import { registerOfflineReplay } from '@/lib/replay/offline';
 import { appendLocalReplayAction, clampReplayCursor, readLocalReplay, writeLocalReplay, removeLocalReplay, localReplayDays, localReplaySummary, type LocalReplayRecord } from '@/lib/replay/local';
-import { applyReplayOverrides, readReplayOverrides, type ReplayOverrides } from '@/lib/replay/settings';
+import { applyReplayOverrides, readReplayOverrides, writeReplayOverrides, type ReplayOverrides } from '@/lib/replay/settings';
 import { cacheReplayDataset, dedupeSessions, loadReplayDataset, replayRequest, ReplayUnavailableError, type ReplayCatalog, type ReplayDatasetSource, type ReplaySavedSession } from '@/lib/replay/repository';
 import { exactReplayBar, rebuildReplayLedger, ReplayClock, replayStatistics, replayTimeline, replayUnrealized, visibleReplayBars, REPLAY_SPEEDS, REPLAY_TIMEFRAMES } from '../../../supabase/functions/_shared/replay/engine';
 import { historicalDatasetId, parseReplayDatasetId, fmtReplayExpiry, replayContractLabel, replayMarket, replayStartCursor } from '../../../supabase/functions/_shared/replay/historical';
@@ -44,16 +48,19 @@ interface Props {
   initialKind?: Kind;
   /** Saved session to open once (old /fno/futures?session= links). */
   initialSessionId?: string | null;
+  /** Set where replay is the whole screen: phones then get a back button instead of the tab bar. */
+  onBack?: () => void;
 }
+
+type OpenSheet = 'positions' | 'contract' | 'seek' | 'speed' | 'sessions' | 'settings' | 'guide' | null;
+const compactMoney = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', notation: 'compact', maximumFractionDigits: 2, signDisplay: 'exceptZero' });
 
 const REPLAY_WHITELIST = new Set(['NIFTY', 'BANKNIFTY', 'SENSEX']);
 
-export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'futures', initialSessionId = null }: Props) {
+export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'futures', initialSessionId = null, onBack }: Props) {
   const { user } = useAuth();
   const { plan } = useSubscription();
   const isMobile = useIsMobile();
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [belowChart, setBelowChart] = useState(false);
   const { instruments } = useFnoRuntimeConfig();
 
   // Replay runs only on the 3 indices with reliable backfilled minute history
@@ -82,13 +89,15 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [lots, setLots] = useState(1);
-  const [positionsOpen, setPositionsOpen] = useState(false);
+  const [sheet, setSheet] = useState<OpenSheet>(null);
+  const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
+  const [limitText, setLimitText] = useState('');
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [unavailable, setUnavailable] = useState('');
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState('');
   // Settings live under Tools → Custom Margin now (persisted to localStorage
   // from there). Re-read on focus so changes made in Tools apply without a
   // page reload.
@@ -102,7 +111,16 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       window.removeEventListener('replay-overrides-changed', refresh);
     };
   }, []);
+  // The whole screen on phones, like the live terminal: the tab bar and the floating assistant step aside.
+  const wholeScreen = isMobile && !!user && !!onBack;
+  useEffect(() => {
+    if (!wholeScreen) return;
+    document.body.classList.add('fno-terminal-open');
+    return () => document.body.classList.remove('fno-terminal-open');
+  }, [wholeScreen]);
   const clock = useRef<ReplayClock | null>(null);
+  const openDate = useRef<string | null>(null);
+  if (dataset) openDate.current = dataset.date;
   const op = useRef(0);
   const requestBusy = useRef(false);
   const sessionRef = useRef<ReplaySession | null>(null);
@@ -111,7 +129,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const pendingResume = useRef<string | null>(initialSessionId);
   sessionRef.current = session;
   actionsRef.current = actions;
-  local.current = session ? { v: 1, actions, initialCash, cursor, speed, timeframe, contractId, sessionId: session.id } : null;
+  local.current = session ? { v: 1, actions, initialCash, cursor, speed, timeframe, contractId, sessionId: session.id, ...(note ? { note } : {}) } : null;
   const persist = () => { if (user && localOwner.current === user.id && dataset && local.current) writeLocalReplay(user.id, dataset.id, local.current); };
   const saveDevice = () => { persist(); };
 
@@ -193,11 +211,12 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     const savedContract = data.contracts.find(item => item.id === (restored?.contractId ?? saved.contract_id));
     setContractId(savedContract?.id ?? defaultContract(data, kind, saved.cursor)?.id ?? '');
     if (savedContract) setKind(savedContract.kind);
+    setNote(restored?.note ?? '');
     // Clamp the restored cursor to the loaded dataset; the [timeline] effect rebuilds the clock at this index.
     setCursor(clampReplayCursor(restored?.cursor ?? saved.cursor, replayTimeline(data).length));
     const nextCursor = clampReplayCursor(restored?.cursor ?? saved.cursor, replayTimeline(data).length);
     const nextContract = savedContract?.id ?? defaultContract(data, kind, nextCursor)?.id ?? '';
-    const record: LocalReplayRecord = { v: 1, actions: currentActions, initialCash: cash, cursor: nextCursor, speed: Math.min(restored?.speed ?? Number(saved.speed), nextCaps.maxSpeed), timeframe: restored?.timeframe ?? saved.timeframe, contractId: nextContract, sessionId: activeSession.id };
+    const record: LocalReplayRecord = { v: 1, actions: currentActions, initialCash: cash, cursor: nextCursor, speed: Math.min(restored?.speed ?? Number(saved.speed), nextCaps.maxSpeed), timeframe: restored?.timeframe ?? saved.timeframe, contractId: nextContract, sessionId: activeSession.id, ...(restored?.note ? { note: restored.note } : {}) };
     local.current = record;
     if (user) writeLocalReplay(user.id, data.id, record);
     setSpeed(record.speed); setTimeframe(record.timeframe);
@@ -262,7 +281,8 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       setLoading(false);
       if (resumeId) { await resumeSession(resumeId); return; }
       // Most recent saved real day first, then the latest fetchable day; samples only as fallback.
-      const first = result.days.find(day => day.stored) ?? result.days[0] ?? result.samples[0];
+      // Another index is shown on the day that was open, when that day is there.
+      const first = result.days.find(day => day.trading_date === openDate.current) ?? result.days.find(day => day.stored) ?? result.days[0] ?? result.samples[0];
       if (first) await openDay(first.id, result.sessions);
       else { setDataset(null); setSession(null); }
     } catch (e) { if (token === op.current) { setError(e instanceof Error ? e.message : 'Replay catalog unavailable.'); setLoading(false); } }
@@ -270,29 +290,73 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   }, [user, symbol]);
   useEffect(() => { void refreshCatalog(); }, [refreshCatalog, plan]);
 
-  const appendAction = (action: ReplayAction) => {
+  const appendAction = (action: ReplayAction, message?: string): boolean => {
     const current = local.current;
-    if (!dataset || !tunedDataset || !current) return;
+    if (!dataset || !tunedDataset || !current) return false;
     try {
       // Use the tuned dataset so the fill is priced with the user's brokerage
       // and (for margin) their locked collateral — the ledger stays consistent
       // with what the UI shows.
       const next = appendLocalReplayAction(current.initialCash, actionsRef.current, tunedDataset, current.cursor, action);
       actionsRef.current = next; current.actions = next; setActions(next); saveDevice();
+      if (message !== undefined) { if (message) toast.success(message); return true; }
+      if (action.type === 'limit' && rebuildReplayLedger(current.initialCash, next, tunedDataset, current.cursor).orders?.some(o => o.id === action.id)) {
+        toast.success(`${action.side === 'buy' ? 'Buy' : 'Sell'} limit order placed`, { description: `It waits for ${replayMoney(action.price ?? 0)}.` });
+        return true;
+      }
       const heldLots = (l: typeof ledger) => (l?.positions ?? []).filter(p => p.contractId === action.contractId).reduce((sum, p) => sum + (p.side === 'buy' ? p.lots : -p.lots), 0);
       const before = heldLots(ledger), sent = (action.side === 'buy' ? 1 : -1) * (action.lots ?? 0), after = before + sent;
-      const matched = action.type === 'open' && before * sent < 0;
+      const matched = action.type !== 'close' && before * sent < 0;
       toast.success(action.type === 'close' || (matched && after === 0) ? 'Position closed'
         : !matched ? `${action.side === 'buy' ? 'Buy' : 'Sell'} order filled`
         : after * before > 0 ? `${Math.abs(sent)} lot${Math.abs(sent) === 1 ? '' : 's'} closed, ${Math.abs(after)} still open`
         : `Position closed, ${Math.abs(after)} lot${Math.abs(after) === 1 ? '' : 's'} ${after > 0 ? 'bought' : 'sold'}`);
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Replay order failed.'); }
+      return true;
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Replay order failed.'); return false; }
   };
+  const limitPrice = Number(limitText) > 0 ? Number(limitText) : null;
   const order = (side: 'buy' | 'sell') => {
     const current = local.current;
-    if (current) appendAction({ id: crypto.randomUUID(), type: 'open', index: current.cursor, contractId: current.contractId, side, lots, match: true });
+    if (!current) return;
+    const base = { id: crypto.randomUUID(), index: current.cursor, contractId: current.contractId, side, lots };
+    if (orderType === 'market') { appendAction({ ...base, type: 'open', match: true }); return; }
+    if (limitPrice === null) { toast.error('Enter a limit price.'); return; }
+    appendAction({ ...base, type: 'limit', price: limitPrice });
   };
   const exit = (position: ReplayPosition) => { if (local.current) appendAction({ id: crypto.randomUUID(), type: 'close', index: local.current.cursor, contractId: position.contractId, positionId: position.id }); };
+  const exitAll = (positions: ReplayPosition[]) => {
+    const closed = positions.filter(p => local.current && appendAction({ id: crypto.randomUUID(), type: 'close', index: local.current.cursor, contractId: p.contractId, positionId: p.id }, '')).length;
+    if (closed) toast.success(closed === 1 ? 'Position closed' : `${closed} positions closed`);
+  };
+  const cancelOrder = (id: string, orderContract: string) => { if (local.current) appendAction({ id: crypto.randomUUID(), type: 'cancel', index: local.current.cursor, contractId: orderContract, positionId: id }, 'Order cancelled'); };
+  const protect = (protectedContract: string, stop: number | undefined, target: number | undefined) => { if (local.current) appendAction({ id: crypto.randomUUID(), type: 'protect', index: local.current.cursor, contractId: protectedContract, stop, target }, stop || target ? 'Levels saved' : 'Levels removed'); };
+  const changeNote = (text: string) => { setNote(text); if (local.current) { local.current.note = text; saveDevice(); } };
+  const restartDay = () => {
+    const current = local.current;
+    if (!current) return;
+    pause(); actionsRef.current = []; current.actions = []; setActions([]);
+    seek(replayStartCursor(timeline.length));
+  };
+
+  // Tells when a candle has filled a waiting order or reached a level, also while other sheets are open.
+  const before = useRef<{ cursor: number; ledger: typeof ledger; session?: string }>({ cursor: 0, ledger: null });
+  useEffect(() => {
+    const last = before.current;
+    before.current = { cursor: safeCursor, ledger, session: sessionId };
+    if (!ledger || !last.ledger || last.session !== sessionId || safeCursor !== last.cursor + 1) return;
+    for (const t of ledger.trades) {
+      if (!t.reason || t.exitTime !== timestamp) continue;
+      haptics.success();
+      toast(t.reason === 'stop' ? 'Stop-loss reached' : 'Target reached', { description: `${t.symbol} closed at ${replayMoney(t.exit)}, ${signedMoney(t.netPnl)}.` });
+    }
+    for (const o of last.ledger.orders ?? []) {
+      if (ledger.orders?.some(x => x.id === o.id)) continue;
+      const filled = ledger.positions.some(p => p.contractId === o.contractId && p.side === o.side) || ledger.trades.some(t => t.contractId === o.contractId && t.exitTime === timestamp);
+      if (filled) { haptics.success(); toast.success('Limit order filled', { description: `${o.side === 'buy' ? 'Bought' : 'Sold'} ${o.lots} lot${o.lots === 1 ? '' : 's'} of ${o.symbol}.` }); }
+      else toast.error('Limit order ended', { description: `There was not enough cash for ${o.symbol}.` });
+    }
+  }, [ledger, safeCursor, sessionId, timestamp]);
+
   const seek = (index: number, save = true) => { pause(); const next = clampReplayCursor(index, timeline.length); clock.current?.seek(next); setCursor(next); if (local.current) local.current.cursor = next; if (save) saveDevice(); };
   const selectContract = (id: string) => { setContractId(id); if (local.current) local.current.contractId = id; saveDevice(); };
   const setLocalSpeed = (value: number) => { const next = Math.min(value, caps.maxSpeed); setSpeed(next); if (local.current) local.current.speed = next; if (playing) clock.current?.play(next); saveDevice(); };
@@ -309,8 +373,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   };
 
   const deleteSession = async (id: string) => {
-    if (confirmDelete !== id) { setConfirmDelete(id); return; }
-    setConfirmDelete(''); setError('');
+    setError('');
     const item = sessions.find(s => s.id === id);
     const isCloudOnly = !!item && !deviceDays.has(item.dataset_id);
     // Cloud sessions must be deleted server-side or they reappear on the next catalog refresh.
@@ -356,10 +419,33 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     if (target) selectContract(target.id);
   };
 
-  // On-chart entry lines + badge: open positions on the charted contract, and net lots / live P&L there.
-  const chartPositions = useMemo<ChartPosition[]>(() => (ledger && contract ? ledger.positions.filter(p => p.contractId === contract.id).map(p => ({ id: p.id, side: p.side, lots: p.lots, entry: p.entry })) : []), [ledger, contract]);
-  const chartNetLots = chartPositions.reduce((sum, p) => sum + (p.side === 'buy' ? p.lots : -p.lots), 0);
-  const chartPnl = useMemo(() => (ledger && dataset && contract ? ledger.positions.filter(p => p.contractId === contract.id).reduce((sum, p) => sum + (replayUnrealized(p, dataset, timestamp) ?? 0), 0) : null), [ledger, dataset, contract, timestamp]);
+  const held = useMemo(() => (ledger && contract ? ledger.positions.filter(p => p.contractId === contract.id) : []), [ledger, contract]);
+  const chartNetLots = held.reduce((sum, p) => sum + (p.side === 'buy' ? p.lots : -p.lots), 0);
+  const chartPnl = useMemo(() => (dataset ? held.reduce((sum, p) => sum + (replayUnrealized(p, tunedDataset ?? dataset, timestamp) ?? 0), 0) : 0), [held, dataset, tunedDataset, timestamp]);
+  const openPnl = useMemo(() => (ledger && dataset ? ledger.positions.reduce((sum, p) => sum + (replayUnrealized(p, tunedDataset ?? dataset, timestamp) ?? 0), 0) : 0), [ledger, dataset, tunedDataset, timestamp]);
+  const marks: ReplayMarks = {
+    position: held.length && chartNetLots ? {
+      netLots: chartNetLots, avgPrice: held.reduce((sum, p) => sum + p.entry * p.lots, 0) / held.reduce((sum, p) => sum + p.lots, 0),
+      pnlLabel: signedMoney(chartPnl), profit: chartPnl >= 0, onExit: () => exitAll(held),
+    } : null,
+    lines: contract ? [
+      ...(ledger?.orders ?? []).filter(o => o.contractId === contract.id).map(o => ({ id: o.id, side: o.side, price: o.price, lots: o.lots })),
+      ...(held[0]?.stop ? [{ id: 'stop', side: 'sell' as const, price: held[0].stop, lots: held[0].lots, label: 'SL' }] : []),
+      ...(held[0]?.target ? [{ id: 'target', side: 'buy' as const, price: held[0].target, lots: held[0].lots, label: 'Target' }] : []),
+    ] : [],
+    onMove: (id, price) => {
+      if (id === 'stop') protect(contractId, price, held[0]?.target);
+      else if (id === 'target') protect(contractId, held[0]?.stop, price);
+      else {
+        const waiting = ledger?.orders?.find(o => o.id === id);
+        if (!waiting || !local.current) return;
+        if (appendAction({ id: crypto.randomUUID(), type: 'cancel', index: local.current.cursor, contractId, positionId: id }, '')) appendAction({ id: crypto.randomUUID(), type: 'limit', index: local.current.cursor, contractId, side: waiting.side, lots: waiting.lots, price }, 'Limit price changed');
+      }
+    },
+    onRemove: id => { if (id === 'stop') protect(contractId, undefined, held[0]?.target); else if (id === 'target') protect(contractId, held[0]?.stop, undefined); else cancelOrder(id, contractId); },
+    draftLimit: orderType === 'limit' ? limitPrice : null,
+    onDraftLimit: price => setLimitText(price.toFixed(2)),
+  };
   // Entry/exit markers for every ledger action on the charted contract (exits show realized P&L).
   const chartFills = useMemo<ChartFill[]>(() => {
     if (!ledger || !contract) return [];
@@ -409,325 +495,224 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataset, user?.id, timeframe, isMobile]);
 
+  const back = onBack && <button type="button" onClick={onBack} aria-label="Back" className="grid h-11 w-11 shrink-0 place-items-center rounded-full active:scale-95"><ArrowLeft className="h-5 w-5" /></button>;
+
   if (!user) return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 p-5 text-center text-sm text-muted-foreground">
-      <p>Sign in to replay past F&O sessions.</p>
-      <Button className="min-h-11" onClick={() => promptAuth()}>Sign in</Button>
+    <div className="flex min-h-[60dvh] flex-col">
+      <div className="px-2 pt-1">{back}</div>
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-5 text-center text-sm text-muted-foreground">
+        <p>Sign in to replay past F&O sessions.</p>
+        <Button className="min-h-11" onClick={() => promptAuth()}>Sign in</Button>
+      </div>
     </div>
   );
 
   const chooseMode = (next: Kind) => { setShowIntro(false); if (next !== kind) switchKind(next); window.setTimeout(() => setCalendarOpen(true), 180); };
+  const atEnd = timeline.length > 0 && safeCursor === timeline.length - 1;
+  const nextDay = dataset && atEnd ? days.filter(d => !d.synthetic && d.trading_date > dataset.date).sort((x, y) => x.trading_date.localeCompare(y.trading_date))[0] : undefined;
+  const openNextDay = () => { if (nextDay) void openDay(nextDay.id, catalog?.sessions ?? []); };
 
+  const pillClass = 'flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border/50 bg-card/80 px-3.5 text-[13px] font-medium tabular-nums text-foreground active:scale-[0.98] disabled:opacity-50';
+  const dateText = dataset ? new Date(`${dataset.date}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Pick a day';
   const datePicker = (
       <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-        <PopoverTrigger asChild><Button variant="outline" aria-label="Replay date" className="min-h-11 shrink-0 justify-start gap-1.5 px-2.5 text-xs lg:gap-2 lg:px-4" disabled={busy || loading || !catalog}><CalendarDays /><span className="replay-date">{dataset ? new Date(`${dataset.date}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Date'}</span></Button></PopoverTrigger>
-        <PopoverContent align="start" className="w-auto max-w-[96vw] p-0">
+        <PopoverTrigger asChild><button type="button" aria-label={`Replay date, ${dateText}`} className={pillClass} disabled={busy || loading || !catalog}><CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden />{dateText}</button></PopoverTrigger>
+        <PopoverContent align="start" className="w-auto max-w-[96vw] rounded-2xl p-0">
           <Calendar mode="single" defaultMonth={dataset ? new Date(`${dataset.date}T12:00:00`) : undefined} selected={dataset && !dataset.synthetic ? new Date(`${dataset.date}T12:00:00`) : undefined}
             captionLayout="dropdown-buttons" fromYear={2024} toYear={new Date().getFullYear()}
             classNames={{ cell: 'h-11 w-11 relative p-0 text-center', day: 'h-11 w-11 rounded-md p-0 text-sm', head_cell: 'w-11 text-xs text-muted-foreground', nav_button: 'h-11 w-11 inline-flex items-center justify-center rounded-md border border-border', vhidden: 'sr-only', caption_dropdowns: 'flex items-center justify-center gap-2 px-11', dropdown_month: 'relative', dropdown_year: 'relative', dropdown: 'absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0', caption_label: 'flex min-h-11 items-center gap-1 text-sm font-medium', dropdown_icon: 'h-3 w-3' }}
             disabled={date => !completedReplayDate(ymdOf(date), Date.now(), days.some(d => d.trading_date === ymdOf(date) && d.stored)) || (!caps.advanced && !availableDates.has(ymdOf(date)))}
             onSelect={date => { if (!date) return; const day = days.find(item => item.trading_date === ymdOf(date)); setCalendarOpen(false); void openDay(day?.id ?? historicalDatasetId(symbol, ymdOf(date)), catalog?.sessions ?? []); }} />
-          <p className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">{caps.advanced ? 'Completed trading days · older dates require verified archive data.' : 'Your plan includes the most recent eligible trading days.'}</p>
-          {samples.length > 0 && <div className="border-t border-border px-3 py-2"><p className="mb-1 text-[11px] font-medium text-warning">Dev fallback · synthetic, not market data</p>{samples.map(day => <Button key={day.id} variant="ghost" size="sm" className="min-h-11 w-full justify-start text-xs" onClick={() => { setCalendarOpen(false); void openDay(day.id, catalog?.sessions ?? []); }}>{dayLabel(day.trading_date)} · Synthetic sample</Button>)}</div>}
+          <p className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">{caps.advanced ? 'Completed trading days. Very old days may not be available.' : 'Your plan includes the most recent trading days.'}</p>
+          {samples.length > 0 && <div className="border-t border-border px-3 py-2"><p className="mb-1 text-[11px] font-medium text-warning">Made-up sample, not market data</p>{samples.map(day => <Button key={day.id} variant="ghost" size="sm" className="min-h-11 w-full justify-start text-xs" onClick={() => { setCalendarOpen(false); void openDay(day.id, catalog?.sessions ?? []); }}>{dayLabel(day.trading_date)} · Sample</Button>)}</div>}
         </PopoverContent>
       </Popover>
   );
 
   const instrumentPicker = <AppSelect compact placeholder="Index" value={symbol} disabled={busy} onChange={value => onSymbolChange(value)} options={replayInstrumentOptions(instruments)} />;
-  const modeBadge = dataset && (
-    <span className={cn('inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums', dataset.synthetic ? 'border-warning/50 bg-warning/10 text-warning' : 'border-primary/50 bg-primary/10 text-primary')}>
-      {dataset.synthetic ? 'SAMPLE' : 'MODEL'} · {dataset.intervalSeconds / 60}m
-    </span>
-  );
   const introDialog = showIntro && (
         <div className="fixed inset-0 z-[190] flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Choose replay mode">
-          <div className="replay-mode-dialog w-full max-w-sm rounded-3xl border border-border/60 bg-card p-5 shadow-2xl">
+          <div className="w-full max-w-sm rounded-3xl border border-border/60 bg-card p-5 shadow-2xl">
             <div className="mb-3 flex items-start justify-between">
               <div>
-                <h1 className="text-base font-bold">Replay Mode</h1>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">Pick what you want to practice on.</p>
+                <h1 className="text-base font-semibold">Replay trading</h1>
+                <p className="mt-0.5 text-[12px] text-muted-foreground">What do you want to practise?</p>
               </div>
               <Button variant="ghost" size="icon" className="min-h-10 min-w-10 rounded-full" aria-label="Close" onClick={() => setShowIntro(false)}><X className="h-4 w-4" /></Button>
             </div>
             <div className="grid gap-2">
-              <button type="button" className="group flex min-h-16 items-center gap-3 rounded-2xl border border-border/60 bg-background/60 px-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 active:scale-[0.99]" onClick={() => chooseMode('futures')}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary"><CandlestickChart className="h-5 w-5" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-foreground">Futures</span>
-                  <span className="block text-[11px] text-muted-foreground">Trade the index future with real OHLC bars.</span>
-                </span>
-              </button>
-              <button type="button" className="group flex min-h-16 items-center gap-3 rounded-2xl border border-border/60 bg-background/60 px-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 active:scale-[0.99]" onClick={() => chooseMode('options')}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary"><GitBranch className="h-5 w-5" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-foreground">Options</span>
-                  <span className="block text-[11px] text-muted-foreground">Build strategies on a model-priced chain.</span>
-                </span>
-              </button>
+              {([['futures', CandlestickChart, 'Futures', 'Trade the index future of a past day.'], ['options', GitBranch, 'Options', 'Trade calls and puts from the option chain.']] as const).map(([value, Icon, title, text]) => (
+                <button key={value} type="button" className="flex min-h-16 items-center gap-3 rounded-2xl border border-border/60 bg-background/60 px-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 active:scale-[0.99]" onClick={() => chooseMode(value)}>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><Icon className="h-5 w-5" /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-foreground">{title}</span><span className="block text-[12px] text-muted-foreground">{text}</span></span>
+                </button>
+              ))}
             </div>
-            <p className="mt-4 rounded-lg bg-muted/30 px-3 py-2 text-[10.5px] leading-snug text-muted-foreground">
-              Underlying candles are real. Futures and option prices are Black-Scholes model estimates, not exchange trade records. Virtual practice only.
-            </p>
+            <p className="mt-4 rounded-xl bg-muted/40 px-3 py-2 text-[11px] leading-snug text-muted-foreground">The index candles are real. Futures and option prices are calculated from them and are not exchange trades.</p>
           </div>
         </div>
       );
   const statusMessages = <>
-    {loading && <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading {symbol} history…</p>}
-    {unavailable && <div className="m-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning">{unavailable} <Button variant="link" className="h-auto p-0 text-sm" onClick={() => void refreshCatalog()}>Retry</Button>{samples.length > 0 && <> · <Button variant="link" className="h-auto p-0 text-sm" onClick={() => void openDay(samples[0].id, catalog?.sessions ?? [])}>Open synthetic sample</Button></>}</div>}
-    {!loading && catalog && !days.length && !samples.length && <p className="p-4 text-sm text-muted-foreground">No replayable sessions are available for {symbol} yet.</p>}
+    {loading && <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading {symbol} history…</p>}
+    {unavailable && <div className="m-3 rounded-2xl border border-warning/40 bg-warning/10 p-3 text-sm text-warning">{unavailable} <Button variant="link" className="h-auto p-0 text-sm" onClick={() => void refreshCatalog()}>Retry</Button>{samples.length > 0 && <> · <Button variant="link" className="h-auto p-0 text-sm" onClick={() => void openDay(samples[0].id, catalog?.sessions ?? [])}>Open a sample</Button></>}</div>}
+    {!loading && catalog && !days.length && !samples.length && <p className="p-4 text-sm text-muted-foreground">There are no days to replay for {symbol} yet.</p>}
   </>;
-  const errorAlert = error && <div role="alert" className="mx-3 my-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"><span>{error}</span><Button variant="outline" size="sm" className="min-h-11" onClick={() => void refreshCatalog()}>Retry</Button></div>;
-  const savedSessions = sessions.length > 0 && <section className="border-t border-border px-3 py-3" aria-label="Saved replay sessions">
-      <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><History className="h-4 w-4" />Saved sessions</h3>
-      <ul className="space-y-1">{sessions.map(item => {
-        const label = `${item.date ? dayLabel(item.date) : 'Unknown date'} · ${replayContractLabel(item.contract_id)} · ${item.progress === null ? '—' : `${item.progress}%`}`;
-        return <li key={item.id} className={cn('flex items-center gap-1 rounded-md', session?.id === item.id && 'bg-primary/10')}>
-          <Button variant="ghost" className="h-auto min-h-11 flex-1 justify-start whitespace-normal text-left text-xs" disabled={busy || item.retired} onClick={() => openSaved(item)}>
-            {label}{item.synthetic && <span className="ml-1 text-warning">· Synthetic</span>}{item.retired && <span className="ml-1 text-muted-foreground">· Retired data</span>}
-          </Button>
-          <Button variant="ghost" size={confirmDelete === item.id ? 'sm' : 'icon'} className={cn('min-h-11 shrink-0', confirmDelete === item.id ? 'text-destructive' : 'min-w-11 text-muted-foreground')} aria-label={`Delete saved session ${label}`} onClick={() => void deleteSession(item.id)} onBlur={() => setConfirmDelete(current => current === item.id ? '' : current)}>{confirmDelete === item.id ? 'Delete?' : <Trash2 />}</Button>
-        </li>;
-      })}</ul>
-    </section>;
-  const required = bar && lotsValid ? bar.close * lots * (contract?.lotSize ?? 0) * (tunedDataset?.execution.collateral === 'margin' ? (tunedDataset.execution.marginPct ?? 0.12) : 1) : null;
+  const errorAlert = error && <div role="alert" className="mx-3 my-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"><span>{error}</span><Button variant="outline" size="sm" className="min-h-11" onClick={() => void refreshCatalog()}>Retry</Button></div>;
+  const orderPrice = orderType === 'limit' ? limitPrice : bar?.close ?? null;
+  const required = orderPrice && lotsValid ? orderPrice * lots * (contract?.lotSize ?? 0) * (tunedDataset?.execution.collateral === 'margin' ? (tunedDataset.execution.marginPct ?? 0.12) : 1) : null;
+  const canOrder = !!session && !!bar && lotsValid && (orderType === 'market' || limitPrice !== null);
 
-  const provenance = dataset && (
-    <details className="replay-provenance border-b border-border text-muted-foreground"><summary className="flex min-h-11 cursor-pointer items-center justify-between px-3 text-[11px]"><span>{dataset.synthetic ? 'Synthetic sample' : 'Historical candles · model premiums'}</span><span>Source details</span></summary>      <div className={cn('border-b border-border px-3 py-1.5 text-[11px] leading-snug', dataset.synthetic ? 'text-warning' : 'text-muted-foreground')}>
-      {dataset.synthetic
-        ? 'SYNTHETIC DEV SAMPLE — not market data. Shown only because no real day is saved for this instrument.'
-        : `${dataset.source}. Futures/options are model estimates on these candles${dataset.market ? ` (IV ${(dataset.market.iv * 100).toFixed(1)}% ${dataset.market.ivSource === 'india_vix' ? `India VIX ${dataset.market.ivAsOf ?? ''}` : dataset.market.ivSource === 'historical_realized' ? `realized to ${dataset.market.ivAsOf ?? ''}` : 'default'})` : ''}.`}
-      {dataset.missingIntervals.length > 0 && <span className="text-warning"> Missing candles: {dataset.missingIntervals.slice(0, 6).join(', ')}{dataset.missingIntervals.length > 6 ? '…' : ''}</span>}
-    </div>
+  const expiries = kind === 'futures' ? futureContracts.map(c => c.expiry) : optionExpiries;
+  const activeExpiry = kind === 'futures' ? contract?.expiry : chainExpiry;
+  const pickExpiry = (expiry: string) => { if (kind === 'options') pickOptionExpiry(expiry); else { const target = futureContracts.find(c => c.expiry === expiry); if (target) selectContract(target.id); } };
+  const prevClose = dataset?.market?.prevClose;
+  const chain = reference ? {
+    rows: chainRows, spot: reference.close, iv: dataset?.market?.iv ?? null, onPick: pickOption,
+    change: prevClose ? ((reference.close - prevClose) / prevClose) * 100 : null, changePoints: prevClose ? reference.close - prevClose : null,
+  } : null;
+  const source = dataset && (dataset.synthetic
+    ? 'This is a made-up sample day, not market data. It is only shown because no real day is saved for this index.'
+    : <>{dataset.source}. Futures and options are calculated from these candles{dataset.market ? ` with ${(dataset.market.iv * 100).toFixed(1)}% volatility (${dataset.market.ivSource === 'india_vix' ? 'India VIX' : dataset.market.ivSource === 'historical_realized' ? 'from past prices' : 'standard value'}${dataset.market.ivAsOf ? `, ${dataset.market.ivAsOf}` : ''})` : ''}.{dataset.missingIntervals.length > 0 && <span className="text-warning"> Missing candles: {dataset.missingIntervals.slice(0, 6).join(', ')}{dataset.missingIntervals.length > 6 ? '…' : ''}</span>}</>);
+  const openCount = ledger?.positions.length ?? 0;
+  const sessionLine = ledger ? [dataset?.date && replayTime(timestamp), `${openCount} open`, `${ledger.trades.length} closed`, signedMoney((stats?.realized ?? 0) + openPnl)].filter(Boolean).join(' · ') : '';
 
-    </details>
+  const sheets = dataset && contract && ledger && <>
+    <ReplayPositions open={sheet === 'positions'} onClose={() => setSheet(null)} title={`${symbol}, ${dayLabel(dataset.date)}`} ledger={ledger} dataset={tunedDataset ?? dataset} timestamp={timestamp} onExit={exit} onExitAll={() => exitAll(ledger.positions)} onProtect={protect} onCancelOrder={cancelOrder} note={note} onNote={changeNote} />
+    <ReplayContractSheet open={sheet === 'contract'} onClose={() => setSheet(null)} symbols={replayInstrumentOptions(instruments)} symbol={symbol} onSymbol={value => { if (value !== symbol) onSymbolChange(value); }} kind={kind} onKind={switchKind} expiries={expiries} expiry={activeExpiry} onExpiry={pickExpiry} chain={kind === 'options' ? chain : null} />
+    <ReplaySeekSheet open={sheet === 'seek'} onClose={() => setSheet(null)} index={safeCursor} count={timeline.length} time={replayTime(timestamp)} onSeek={index => seek(index, false)} onCommit={index => seek(index)} onStart={() => seek(replayStartCursor(timeline.length))} />
+    <ReplaySpeedSheet open={sheet === 'speed'} onClose={() => setSheet(null)} speeds={REPLAY_SPEEDS.filter(value => value <= caps.maxSpeed)} speed={speed} limited={!caps.advanced} onSpeed={setLocalSpeed} />
+    <ReplaySettingsSheet open={sheet === 'settings'} onOpenChange={open => setSheet(open ? 'settings' : null)} value={overrides} onChange={next => { writeReplayOverrides(next); setOverrides(next); }} />
+    <ReplayGuideSheet open={sheet === 'guide'} onClose={() => setSheet(null)} source={source} />
+  </>;
+  const sessionsSheet = <ReplaySessionsSheet open={sheet === 'sessions'} onClose={() => setSheet(null)} sessions={sessions} openId={session?.id} openSummary={sessionLine} busy={busy} onOpen={openSaved} onDelete={id => void deleteSession(id)} onPickDay={() => window.setTimeout(() => setCalendarOpen(true), 250)} onRestart={restartDay} />;
+
+  const contractButton = contract && (
+    <button type="button" onClick={() => setSheet('contract')} aria-label={`${contract.symbol}, change contract`} className="flex min-h-11 min-w-0 items-center gap-1 text-[14px] font-semibold">
+      <span className="truncate">{contract.symbol}</span><ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+    </button>
   );
-  const kindToggle = (
-    <div className="flex shrink-0 gap-0.5 rounded-full border border-border bg-card/40 p-0.5" role="group" aria-label="Contract type">
-      {(['futures', 'options'] as const).map(value => (
-        <Button
-          variant="ghost"
-          key={value}
-          type="button"
-          aria-pressed={kind === value}
-          onClick={() => switchKind(value)}
-          className={cn('min-h-9 rounded-full px-2.5 text-[11px] font-semibold lg:px-3', kind === value ? 'bg-primary/15 text-primary' : 'text-muted-foreground')}
-        >
-          {value === 'futures' ? 'Futures' : 'Options'}
-        </Button>
-      ))}
-    </div>
-  );
-  const expiryChips = (
-    <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto scrollbar-none" role="group" aria-label="Expiry">
-      {(kind === 'futures'
-        ? futureContracts.map(item => ({ key: item.id, expiry: item.expiry, active: item.id === contractId, onClick: () => selectContract(item.id) }))
-        : optionExpiries.map(expiry => ({ key: expiry, expiry, active: chainExpiry === expiry, onClick: () => pickOptionExpiry(expiry) }))
-      ).map(item => (
-        <Button
-          variant="ghost"
-          key={item.key}
-          type="button"
-          aria-pressed={item.active}
-          onClick={item.onClick}
-          className={cn('min-h-9 shrink-0 rounded-full border px-2.5 text-[11px] font-semibold tabular-nums', item.active ? 'border-primary bg-primary/15 text-primary' : 'border-border/60 text-muted-foreground')}
-        >
-          {fmtReplayExpiry(item.expiry)}
-        </Button>
-      ))}
-    </div>
-  );
-  const transport = (
-    <div className="replay-transport flex items-center gap-1">
+  const playPill = nextDay
+    ? <button type="button" className={cn(pillClass, 'border-primary/30 bg-primary/15 text-primary')} disabled={loading} onClick={openNextDay}><SkipForward className="h-4 w-4" aria-hidden />Next day</button>
+    : <button type="button" className={cn(pillClass, 'border-primary/30 bg-primary/15 text-primary')} disabled={!playing && atEnd} onClick={togglePlay}>{playing ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}{playing ? 'Pause' : 'Play'}</button>;
+  const pills = (
+    <>
       {datePicker}
-      <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" title="Reset to session start" aria-label="Reset to session start" onClick={() => seek(replayStartCursor(timeline.length))}><RotateCcw /></Button>
-      <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" title="Step back" aria-label="Step back one bar" onClick={() => seek(Math.max(0, safeCursor - 1))} disabled={safeCursor === 0}><SkipBack /></Button>
-      <Button className="min-h-11 min-w-12 flex-1 rounded-full" title={playing ? 'Pause' : 'Play'} aria-label={playing ? 'Pause replay' : 'Play replay'} onClick={togglePlay} disabled={!playing && safeCursor === timeline.length - 1}>{playing ? <Pause /> : <Play />}</Button>
-      <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" title="Step forward" aria-label="Step forward one bar" onClick={() => seek(Math.min(timeline.length - 1, safeCursor + 1))} disabled={safeCursor === timeline.length - 1}><SkipForward /></Button>
-      {!isMobile && <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" title="Replay positions" aria-label="Replay positions" onClick={() => setPositionsOpen(true)}><ClipboardList /></Button>}
-      <AppSelect value={String(speed)} onChange={value => setLocalSpeed(Number(value))} options={REPLAY_SPEEDS.filter(value => value <= caps.maxSpeed).map(value => ({ value: String(value), label: `${value}x` }))} className="replay-speed w-16 shrink-0" />
-    </div>
+      <button type="button" className={cn(pillClass, openCount > 0 && (openPnl < 0 ? 'border-loss/40 text-loss' : openPnl > 0 ? 'border-gain/40 text-gain' : ''))} onClick={() => setSheet('positions')} aria-label={`Positions, ${openCount} open`}><ClipboardList className="h-4 w-4" aria-hidden />{openCount ? compactMoney.format(openPnl) : 'Positions'}</button>
+      <button type="button" className={pillClass} onClick={() => setSheet('speed')} aria-label={`Speed, ${speed}x`}><Gauge className="h-4 w-4 text-muted-foreground" aria-hidden />{speed}x</button>
+      <button type="button" className={pillClass} onClick={() => { pause(); setSheet('seek'); }}><Rewind className="h-4 w-4 text-muted-foreground" aria-hidden />Go to candle</button>
+      <button type="button" className={pillClass} onClick={() => setSheet('sessions')}><History className="h-4 w-4 text-muted-foreground" aria-hidden />Sessions</button>
+      <button type="button" className={pillClass} onClick={() => setSheet('settings')}><Settings2 className="h-4 w-4 text-muted-foreground" aria-hidden />Settings</button>
+    </>
   );
-  const tradeStrip = contract && (
-    <div className="replay-trade-strip grid grid-cols-[minmax(0,1fr)_132px_minmax(0,1fr)] items-stretch gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(132px,1.1fr)_minmax(0,1fr)]">
-      <Button variant="outline" className="replay-buy h-14 flex-col gap-0 rounded-2xl px-1 lg:h-16" disabled={!session || !bar || !lotsValid} onClick={() => order('buy')}>
-        <span className="flex items-center gap-1 text-sm font-semibold"><Plus className="h-4 w-4" />Buy</span>
-        {required !== null && <span className="text-[10px] font-normal tabular-nums text-muted-foreground">Req. {wholeRupees(required)}</span>}
-      </Button>
-      <div className="replay-quantity grid grid-cols-[40px_minmax(0,1fr)_40px] items-center rounded-2xl border border-border bg-card">
-        <Button variant="ghost" size="icon" className="h-full w-full rounded-2xl" aria-label="Decrease lots" disabled={lots <= 1} onClick={() => setLots(value => Math.max(1, value - 1))}><Minus /></Button>
-        <div className="min-w-0 text-center">
-          <span className="block truncate text-lg font-bold leading-6 tabular-nums">{lotsValid ? lots * contract.lotSize : 0}</span>
-          <label className="flex items-center justify-center gap-1 text-[10px] text-muted-foreground">
-            <input aria-label="Order lots" type="number" inputMode="numeric" min={1} max={100} step={1} value={lots} onChange={event => setLots(Number(event.target.value))} className="h-5 w-5 bg-transparent p-0 text-right text-[10px]" />
-            {lots === 1 ? 'lot' : 'lots'}
-          </label>
-        </div>
-        <Button variant="ghost" size="icon" className="h-full w-full rounded-2xl" aria-label="Increase lots" disabled={lots >= 100} onClick={() => setLots(value => Math.min(100, value + 1))}><Plus /></Button>
+
+  const pickOrderType = (type: 'market' | 'limit') => { setOrderType(type); if (type === 'limit' && !limitPrice && bar) setLimitText(bar.close.toFixed(2)); };
+  const nudge = (by: number) => { if (contract) setLimitText(Math.max(contract.tickSize, (limitPrice ?? bar?.close ?? 0) + by * contract.tickSize * (contract.kind === 'futures' ? 20 : 5)).toFixed(2)); };
+  const ticket = contract && (
+    <div className="space-y-2">
+      <div className="flex min-h-9 items-center justify-between gap-2 text-[12px] tabular-nums">
+        <button type="button" onClick={() => setSheet('positions')} className="min-h-9 shrink-0 text-muted-foreground">Net <span className={cn('font-semibold', changeTone(chartNetLots))}>{chartNetLots > 0 ? '+' : ''}{chartNetLots} lot{Math.abs(chartNetLots) === 1 ? '' : 's'}</span></button>
+        <button type="button" onClick={() => setSheet('positions')} className="min-h-9 min-w-0 truncate text-muted-foreground">P&L <span className={cn('font-semibold', changeTone(chartPnl))}>{held.length ? signedMoney(chartPnl) : '—'}</span></button>
+        <Segmented compact label="Order type" value={orderType} onChange={pickOrderType} options={[{ key: 'market', label: 'Market' }, { key: 'limit', label: 'Limit' }]} className="w-[148px] shrink-0" />
       </div>
-      <Button variant="outline" className="replay-sell h-14 flex-col gap-0 rounded-2xl px-1 lg:h-16" disabled={!session || !bar || !lotsValid} onClick={() => order('sell')}>
-        <span className="flex items-center gap-1 text-sm font-semibold"><Minus className="h-4 w-4" />Sell</span>
-        {required !== null && <span className="text-[10px] font-normal tabular-nums text-muted-foreground">Req. {wholeRupees(required)}</span>}
-      </Button>
+      {orderType === 'limit' && (
+        <div className="flex h-11 items-center rounded-2xl border border-border/60 bg-card/70">
+          <button type="button" aria-label="Lower the limit price" onClick={() => nudge(-1)} className="grid h-11 w-12 place-items-center text-muted-foreground"><Minus className="h-4 w-4" /></button>
+          <label className="flex min-w-0 flex-1 items-center justify-center gap-1.5 text-[12px] text-muted-foreground">Limit ₹<input inputMode="decimal" aria-label="Limit price" value={limitText} onChange={e => setLimitText(e.target.value.replace(/[^0-9.]/g, ''))} className="w-24 bg-transparent text-[15px] font-semibold tabular-nums text-foreground outline-none" /></label>
+          <button type="button" aria-label="Raise the limit price" onClick={() => nudge(1)} className="grid h-11 w-12 place-items-center text-muted-foreground"><Plus className="h-4 w-4" /></button>
+        </div>
+      )}
+      <div className="replay-trade-strip grid grid-cols-[minmax(0,1fr)_132px_minmax(0,1fr)] items-stretch gap-2">
+        <Button variant="outline" className="replay-buy h-14 flex-col gap-0 rounded-2xl px-1" disabled={!canOrder} onClick={() => order('buy')}>
+          <span className="text-[15px] font-semibold">Buy</span>
+          <span className="text-[11px] font-normal tabular-nums opacity-80">{required !== null ? `Needs ${wholeRupees(required)}` : 'Replay'}</span>
+        </Button>
+        <div className="replay-quantity grid grid-cols-[40px_minmax(0,1fr)_40px] items-center rounded-2xl border border-border bg-card">
+          <button type="button" className="grid h-full w-full place-items-center text-muted-foreground disabled:opacity-40" aria-label="Decrease lots" disabled={lots <= 1} onClick={() => setLots(value => Math.max(1, value - 1))}><Minus className="h-4 w-4" /></button>
+          <div className="min-w-0 text-center">
+            <span className="block truncate text-[17px] font-semibold leading-6 tabular-nums">{lotsValid ? lots * contract.lotSize : 0}</span>
+            <label className="flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
+              <input aria-label="Order lots" type="number" inputMode="numeric" min={1} max={100} step={1} value={lots} onChange={event => setLots(Number(event.target.value))} className="h-5 w-6 bg-transparent p-0 text-right text-[11px] tabular-nums" />
+              {lots === 1 ? 'lot' : 'lots'}
+            </label>
+          </div>
+          <button type="button" className="grid h-full w-full place-items-center text-muted-foreground disabled:opacity-40" aria-label="Increase lots" disabled={lots >= 100} onClick={() => setLots(value => Math.min(100, value + 1))}><Plus className="h-4 w-4" /></button>
+        </div>
+        <Button variant="outline" className="replay-sell h-14 flex-col gap-0 rounded-2xl px-1" disabled={!canOrder} onClick={() => order('sell')}>
+          <span className="text-[15px] font-semibold">Sell</span>
+          <span className="text-[11px] font-normal tabular-nums opacity-80">{required !== null ? `Needs ${wholeRupees(required)}` : 'Replay'}</span>
+        </Button>
+      </div>
     </div>
   );
-  const practiceNote = dataset && (
-    <p className="replay-note px-3 py-2 text-[10px] leading-snug text-muted-foreground">
-      Virtual practice · {tunedDataset?.execution.collateral === 'margin' ? `margin ${((tunedDataset?.execution.marginPct ?? 0.12) * 100).toFixed(0)}%` : 'full-notional'} · {replayMoney(tunedDataset?.execution.feePerOrder ?? dataset.execution.feePerOrder)} fee · <Link to="/tools/margin" className="font-semibold text-primary">Tools → Custom Margin</Link> to change
-    </p>
-  );
-  const optionChain = kind === 'options' && reference && <section className="replay-chain border-t border-border" aria-label="Replay option chain">
-        <p className="px-3 pt-2 text-[11px] text-muted-foreground">At {replayTime(reference.time)} IST · tap a premium to chart and trade it</p>
-        {chainRows.length ? <OptionChainTable rows={chainRows} spot={reference.close} change={dataset?.market?.prevClose ? ((reference.close - dataset.market.prevClose) / dataset.market.prevClose) * 100 : null} changePoints={dataset?.market?.prevClose ? reference.close - dataset.market.prevClose : null} iv={dataset?.market?.iv ?? null} source="replay" onPick={pickOption} /> : <p className="p-3 text-xs text-muted-foreground">Option chain unavailable for this expiry.</p>}
-      </section>;
-  const positionsSheet = dataset && ledger && <ReplayPositions open={positionsOpen} onClose={() => setPositionsOpen(false)} ledger={ledger} dataset={dataset} timestamp={timestamp} onExit={exit} busy={busy} />;
-  const scrubber = (
-    <Slider aria-label="Replay position" min={0} max={Math.max(1, timeline.length - 1)} step={1} value={[safeCursor]} onValueChange={values => seek(values[0], false)} onValueCommit={values => seek(values[0])} />
+
+  const dayOpen = contract?.bars[0]?.open;
+  const dayChange = bar && dayOpen ? bar.close - dayOpen : null;
+  const chartHeader = isMobile && contract && (
+    <div className="pointer-events-none text-[12px] leading-4">
+      <button type="button" onClick={() => setSheet('contract')} aria-label={`${contract.symbol}, change contract`} className="pointer-events-auto flex min-h-7 max-w-full items-center gap-1 text-[14px] font-semibold text-foreground"><span className="truncate">{contract.symbol}</span><ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden /><span className="shrink-0 font-normal text-muted-foreground">{timeframeLabel(timeframe)}</span></button>
+      <p className="tabular-nums"><span className="font-semibold text-foreground">{bar ? replayMoney(bar.close) : '—'}</span>{dayChange !== null && dayOpen && <span className={changeTone(dayChange)}> {signedMoney(dayChange)} ({((dayChange / dayOpen) * 100).toFixed(2)}%)</span>} <span className="text-muted-foreground">{replayTime(timestamp)}</span>{dataset?.synthetic && <span className="text-warning"> Sample</span>}</p>
+    </div>
   );
   const replayChart = dataset && contract && (
-    <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} positions={chartPositions} pnl={chartPnl} netLots={chartNetLots} fills={chartFills} contextBars={contextBars} timeframeControls={isMobile ? timeframeStrip : undefined} /></div>
+    <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} marks={marks} fills={chartFills} contextBars={contextBars} timeframeControls={isMobile ? timeframeStrip : undefined} header={chartHeader || undefined} /></div>
   );
 
-  // Phones: one screen. The chart fills whatever the pinned trade dock leaves, and the
-  // option chain / saved sessions scroll underneath while Buy and Sell stay in reach.
-  if (isMobile) {
-    const toggleBelowChart = () => {
-      const scroller = scrollRef.current;
-      if (!scroller) return;
-      const top = belowChart ? 0 : (scroller.firstElementChild as HTMLElement).offsetHeight;
-      scroller.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    };
-    return <div className="replay-workspace replay-phone relative min-w-0">
+  // Phones: one screen. The chart takes what the pinned pills and order ticket leave; everything
+  // else (contract, option chain, sessions, positions) opens as a sheet over it.
+  if (isMobile) return (
+    <div className="replay-workspace replay-phone relative min-w-0">
       {introDialog}
-      <div ref={scrollRef} className="replay-scroll" onScroll={event => setBelowChart(event.currentTarget.scrollTop > 24)}>
-        <div className={cn(contract && 'replay-stage')}>
-          <div className="replay-glass flex items-center gap-1.5 border-b border-border/60 px-2 py-0.5">
-            <div className="replay-symbol min-w-0 shrink-0">{instrumentPicker}</div>
-            {dataset && contract ? <>{kindToggle}{expiryChips}</> : datePicker}
-          </div>
-          {statusMessages}
-          {errorAlert}
-          {dataset && contract && <div className="flex items-center justify-between gap-2 px-3 py-1">
-            <div className="min-w-0">
-              <h2 className="truncate text-[13px] font-bold leading-5 text-foreground">{contract.symbol}</h2>
-              <p className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap text-[10px] tabular-nums text-muted-foreground">
-                {modeBadge}
-                <span className="truncate">Lot {contract.lotSize} · {replayTime(timestamp)} IST<span className="hidden min-[400px]:inline"> · completed bar</span></span>
-              </p>
-            </div>
-            <span className="shrink-0 font-mono text-lg font-bold tabular-nums text-foreground">{bar ? replayMoney(bar.close) : '—'}</span>
-          </div>}
-          {replayChart}
-        </div>
-        {dataset && contract && <button type="button" onClick={toggleBelowChart} className="replay-more flex w-full items-center justify-center gap-1.5 border-y border-border text-xs font-semibold text-muted-foreground">
-          {belowChart ? 'Back to chart' : kind === 'options' ? 'Option chain' : 'Sessions and details'}
-          <ChevronDown className={cn('h-4 w-4', belowChart && 'rotate-180')} />
-        </button>}
-        {contract && optionChain}
-        {contract && practiceNote}
-        {contract && provenance}
-        {savedSessions}
-      </div>
-
-      {dataset && contract && <div className="replay-dock replay-glass border-t border-border px-3">
-        <div className="flex h-8 items-center gap-2.5 whitespace-nowrap text-[10px] tabular-nums text-muted-foreground">
-          <span>{replayTime(timestamp)}</span>
-          {scrubber}
-          <span>{safeCursor === timeline.length - 1 ? 'Session end' : `${safeCursor + 1}/${timeline.length}`}</span>
-        </div>
-        {transport}
-        <div className="flex items-center gap-2 py-1.5">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[11px] font-semibold leading-4">{contract.symbol}</p>
-            <p className="flex items-center gap-1.5 whitespace-nowrap text-[10px] leading-4 text-muted-foreground">
-              Market order · P&L
-              <span className={cn('font-mono font-semibold tabular-nums', (chartPnl ?? 0) < 0 ? 'text-loss' : 'text-gain')}>{replayMoney(chartPnl ?? 0)}</span>
-            </p>
-          </div>
-          <Button variant="outline" className="min-h-9 shrink-0 gap-1.5 rounded-full px-3 text-[11px]" onClick={() => setPositionsOpen(true)}><ClipboardList className="h-4 w-4" />Positions{ledger?.positions.length ? ` (${ledger.positions.length})` : ''}</Button>
-        </div>
-        {tradeStrip}
+      {replayChart || <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex items-center gap-2 px-2 pt-1">{back}<h1 className="text-[15px] font-semibold">Replay trading</h1></div>
+        {statusMessages}{errorAlert}
+        {!loading && catalog && <div className="flex flex-wrap gap-2 px-3 pt-2">{datePicker}{sessions.length > 0 && <button type="button" className={pillClass} onClick={() => setSheet('sessions')}><History className="h-4 w-4 text-muted-foreground" aria-hidden />Sessions</button>}</div>}
       </div>}
-      {positionsSheet}
-    </div>;
-  }
+      {dataset && contract && <div className="replay-dock border-t border-border/60">
+        {errorAlert}
+        <div className="flex items-center gap-2 pb-1 pl-3 pt-2.5">{playPill}<div className="replay-pills flex min-w-0 flex-1 gap-2 overflow-x-auto pr-3 scrollbar-none">{pills}</div></div>
+        <div className="px-3">
+          <div className="flex items-center justify-between gap-1">
+            {back ? <span className="-ml-2">{back}</span> : <span className="w-9" />}
+            {contractButton}
+            <button type="button" onClick={() => setSheet('guide')} aria-label="How replay works" className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground active:scale-95"><CircleHelp className="h-5 w-5" /></button>
+          </div>
+          {ticket}
+        </div>
+      </div>}
+      {sheets}{sessionsSheet}
+    </div>
+  );
 
   return <div className="replay-workspace relative min-w-0">
     {introDialog}
-    {/* Top row: instrument + date + mode badge — ZS-parity tight pill row. */}
-    <div className="replay-glass flex items-center gap-2 border-b border-border/60 px-3 py-1.5">
-      <div className="min-w-0 flex-1 sm:max-w-56">{instrumentPicker}</div>
-      {!dataset && datePicker}
-      {modeBadge}
+    <div className="replay-glass flex flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2">
+      <div className="w-56">{instrumentPicker}</div>
+      {dataset && contract ? contractButton : datePicker}
+      {contract && <span className="ml-auto text-xl font-semibold tabular-nums">{bar ? replayMoney(bar.close) : '—'}</span>}
+      {contract && <span className="text-[12px] tabular-nums text-muted-foreground">Lot {contract.lotSize} · {replayTime(timestamp)} IST{dataset?.synthetic && <span className="text-warning"> · Sample</span>}</span>}
     </div>
     {statusMessages}
+    {errorAlert}
 
     {dataset && contract && <>
-      {provenance}
-
-      {/* Contract row — Futures / Options toggle + scrollable expiry chips.
-          Pill-on-pill style mirrors the live chain/terminal chrome so moving
-          between live and replay reads as the same surface. */}
-      <div className="flex items-center gap-2 px-3 pt-2 pb-1.5">
-        {kindToggle}
-        {expiryChips}
-      </div>
-      {/* Contract header: underlined symbol (tappable feel) + big LTP + lot
-          tag line (ZS-parity "SENSEX Spot⇅ · 5m / 82831.39" grammar). */}
-      <div className="replay-contract-header flex items-end justify-between gap-2 px-3 pb-2">
-        <div className="min-w-0">
-          <h2 className="truncate text-[13px] font-bold decoration-dotted underline-offset-4 text-foreground underline">{contract.symbol}</h2>
-          <p className="mt-0.5 text-[10px] font-mono text-muted-foreground tabular-nums">
-            Lot {contract.lotSize} · {replayTime(timestamp)} IST · completed bar
-          </p>
-        </div>
-        <span className="shrink-0 font-mono text-xl font-bold tabular-nums text-foreground">
-          {bar ? replayMoney(bar.close) : '—'}
-        </span>
-      </div>
-
       {timeframeStrip}
       {replayChart}
-
-      <div className="replay-dock replay-glass border-y border-border px-3 py-2">
-        {scrubber}
-        <div className="mt-2">{transport}</div>
-        <div className="replay-cursor-row mt-1 text-center text-[10px] text-muted-foreground">
-          {safeCursor + 1}/{timeline.length} · {replayTime(timestamp)} IST{safeCursor === timeline.length - 1 ? ' · End of session' : ''}
+      <div className="replay-dock replay-glass space-y-3 border-y border-border px-4 py-3">
+        <div className="flex items-center gap-3 text-[12px] tabular-nums text-muted-foreground"><span>{replayTime(timestamp)}</span><Slider aria-label="Replay position" min={0} max={Math.max(1, timeline.length - 1)} step={1} value={[safeCursor]} onValueChange={values => seek(values[0], false)} onValueCommit={values => seek(values[0])} /><span className="shrink-0">{atEnd ? 'End of the day' : `${safeCursor + 1}/${timeline.length}`}</span></div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" size="icon" className="min-h-10 min-w-10 rounded-full" aria-label="Step back one candle" disabled={safeCursor === 0} onClick={() => seek(Math.max(0, safeCursor - 1))}><SkipBack /></Button>
+          {playPill}
+          <Button variant="ghost" size="icon" className="min-h-10 min-w-10 rounded-full" aria-label="Step forward one candle" disabled={atEnd} onClick={() => seek(Math.min(timeline.length - 1, safeCursor + 1))}><SkipForward /></Button>
+          {pills}
+          <button type="button" onClick={() => setSheet('guide')} className={cn(pillClass, 'ml-auto')}><CircleHelp className="h-4 w-4 text-muted-foreground" aria-hidden />Guide</button>
         </div>
-
-        {/* ZS-parity ticket: symbol header, P&L row, order-mode chips, then Buy / qty / Sell. */}
-        <div className="border-t border-border pt-2.5">
-          <p className="truncate text-center text-xs font-semibold">{contract.symbol}</p>
-          <div className="my-1 flex items-baseline justify-center gap-2 text-xs">
-            <span className="text-muted-foreground">P&L</span>
-            <span className={cn('font-mono font-semibold tabular-nums', (chartPnl ?? 0) < 0 ? 'text-loss' : 'text-gain')}>{replayMoney(chartPnl ?? 0)}</span>
-            {chartNetLots !== 0 && (
-              <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', chartNetLots < 0 ? 'bg-loss/15 text-loss' : 'bg-gain/15 text-gain')}>
-                {chartNetLots > 0 ? '+' : ''}{chartNetLots} lot{Math.abs(chartNetLots) === 1 ? '' : 's'}
-              </span>
-            )}
-          </div>
-          {/* Market / Limit · Intraday / Till Expiry — replay fills are always market orders. */}
-          <div className="mt-1 grid grid-cols-2 gap-2">
-            <div className="flex rounded-full border border-border bg-card/40 p-0.5" role="group" aria-label="Order type">
-              <span className="min-h-9 flex-1 rounded-full bg-primary/15 px-2 text-center text-[11px] font-semibold leading-9 text-primary">Market</span>
-              <span className="min-h-9 flex-1 px-2 text-center text-[11px] font-medium leading-9 text-muted-foreground/60">Limit</span>
-            </div>
-            <div className="flex rounded-full border border-border bg-card/40 p-0.5" role="group" aria-label="Validity">
-              <span className="min-h-9 flex-1 rounded-full bg-primary/15 px-2 text-center text-[11px] font-semibold leading-9 text-primary">Intraday</span>
-              <span className="min-h-9 flex-1 px-2 text-center text-[11px] font-medium leading-9 text-muted-foreground/60">Till Expiry</span>
-            </div>
-          </div>
-          <div className="mt-2">{tradeStrip}</div>
-          <p className="replay-dock-footer mt-2 text-center text-[10px] text-muted-foreground">Cash {replayMoney(ledger?.cash ?? 0)} · Realized {replayMoney(stats?.realized ?? 0)}</p>
-        </div>
+        <div className="mx-auto w-full max-w-xl">{ticket}</div>
       </div>
-      {practiceNote}
-      {optionChain}
-      {positionsSheet}
+      {kind === 'options' && chain && <section className="border-t border-border" aria-label="Replay option chain">
+        <p className="px-3 pt-2 text-[12px] text-muted-foreground">Prices at {replayTime(timestamp)} IST. Tap one to chart and trade it.</p>
+        {chainRows.length ? <OptionChainTable rows={chain.rows} spot={chain.spot} change={chain.change} changePoints={chain.changePoints} iv={chain.iv} source="replay" onPick={pickOption} /> : <p className="p-3 text-xs text-muted-foreground">There are no option prices for this expiry.</p>}
+      </section>}
     </>}
-
-    {errorAlert}
-    {savedSessions}
+    {sheets}{sessionsSheet}
   </div>;
 }

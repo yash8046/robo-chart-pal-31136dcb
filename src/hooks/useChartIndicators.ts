@@ -19,16 +19,39 @@ const RECENT_MAX = 8;
 function readSet(key: string): string[] {
   try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
 }
+const ACTIVE_KEY = 'algo.chart.indicators.active';
+/** Charts that keep their own list. */
+export type IndicatorPlace = 'stocks' | 'crypto' | 'fno' | 'replay';
+const newId = (type: string) => `${type}_${Date.now()}_${Math.floor(Math.random() * 9999)}`;
+
+/** The indicators this chart was left with. Unknown types and broken values are dropped. */
+function readActive(place: IndicatorPlace): IndicatorConfig[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`${ACTIVE_KEY}.${place}`) || '[]');
+    if (!Array.isArray(saved)) return [];
+    return saved.flatMap((i): IndicatorConfig[] => {
+      const def = INDICATOR_INDEX[i?.type];
+      if (!def) return [];
+      const params = { ...defaultParamsFor(i.type) };
+      for (const [k, v] of Object.entries(i.params ?? {})) if (typeof v === 'number' && Number.isFinite(v)) params[k] = v;
+      return [{ id: newId(i.type), type: i.type, params, color: typeof i.color === 'string' ? i.color : def.color, period: params.period }];
+    });
+  } catch { return []; }
+}
+
 function writeSet(key: string, arr: string[]) {
   try { localStorage.setItem(key, JSON.stringify(arr)); } catch {}
 }
 
-export function useChartIndicators() {
-  const [indicators, setIndicators] = useState<IndicatorConfig[]>([]);
+export function useChartIndicators(place: IndicatorPlace) {
+  const [indicators, setIndicators] = useState<IndicatorConfig[]>(() => readActive(place));
   const [favorites, setFavorites] = useState<string[]>(() => readSet(FAV_KEY));
   const [recent, setRecent] = useState<string[]>(() => readSet(RECENT_KEY));
   const { awardXP } = useGamificationContext();
 
+  useEffect(() => {
+    try { localStorage.setItem(`${ACTIVE_KEY}.${place}`, JSON.stringify(indicators.map(({ type, params, color }) => ({ type, params, color })))); } catch { /* full: kept until the app closes */ }
+  }, [indicators, place]);
   useEffect(() => { writeSet(FAV_KEY, favorites); }, [favorites]);
   useEffect(() => { writeSet(RECENT_KEY, recent); }, [recent]);
 

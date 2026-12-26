@@ -5,11 +5,10 @@ import { useState, useEffect, useMemo } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { freeCash } from '@/lib/portfolioMath';
 import { heldPosition, shortCover } from '@/lib/positionValue';
-import { supabase } from '@/integrations/supabase/client';
-import { currentUser } from '@/lib/currentUser';
 import { getUsdToInrRate, subscribeToRate, VIRTUAL_USD_INR_RATE, getCachedUsdToInrRate } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { BookmarkPlus, BookmarkCheck, FlaskConical, TrendingUp, TrendingDown, Zap, Shield, Target, AlertTriangle } from 'lucide-react';
+import { useWatchlist } from '@/hooks/useWatchlist';
 import { toast } from 'sonner';
 import { trackActionForAd } from '@/lib/adService';
 import { displayStockSymbol } from '@/lib/displaySymbols';
@@ -38,7 +37,7 @@ const formatPrice = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFrac
 type OrderMode = 'market' | 'limit' | 'bracket';
 
 export default function TradePanel() {
-  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, placeBracketOrder, balance: cash, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore(useShallow((s) => ({ selectedSymbol: s.selectedSymbol, watchlist: s.watchlist, executeTrade: s.executeTrade, placeLimitBuyOrder: s.placeLimitBuyOrder, placeBracketOrder: s.placeBracketOrder, balance: s.balance, lockedBalance: s.lockedBalance, positions: s.positions, loadUserWatchlist: s.loadUserWatchlist, currentChartPrice: s.currentChartPrice, marketRegion: s.marketRegion })));
+  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, placeBracketOrder, balance: cash, lockedBalance, positions, currentChartPrice, marketRegion } = useTradingStore(useShallow((s) => ({ selectedSymbol: s.selectedSymbol, watchlist: s.watchlist, executeTrade: s.executeTrade, placeLimitBuyOrder: s.placeLimitBuyOrder, placeBracketOrder: s.placeBracketOrder, balance: s.balance, lockedBalance: s.lockedBalance, positions: s.positions, currentChartPrice: s.currentChartPrice, marketRegion: s.marketRegion })));
   const [quantity, setQuantity] = useState('1');
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [orderType, setOrderType] = useState<OrderMode>('market');
@@ -46,6 +45,7 @@ export default function TradePanel() {
   const [stopLossPrice, setStopLossPrice] = useState('');
   const [targetPrice, setTargetPrice] = useState('');
   const [addingToWatchlist, setAddingToWatchlist] = useState(false);
+  const { toggle: toggleInList } = useWatchlist('stock');
   const [usdToInr, setUsdToInr] = useState(() => getCachedUsdToInrRate());
   const activeCurrency = useActiveCurrency();
 
@@ -200,11 +200,9 @@ export default function TradePanel() {
 
   const handleAddToWatchlist = async () => {
     setAddingToWatchlist(true);
-    const user = await currentUser();
-    if (!user) { setAddingToWatchlist(false); return; }
-    await supabase.from('user_watchlist').insert({ user_id: user.id, symbol: selectedSymbol });
-    await loadUserWatchlist();
-    setAddingToWatchlist(false);
+    try { await toggleInList(selectedSymbol); }
+    catch { toast.error('Could not update watchlist. Please try again.'); }
+    finally { setAddingToWatchlist(false); }
   };
 
   const setMaxSell = () => {

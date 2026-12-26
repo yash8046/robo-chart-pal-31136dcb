@@ -6,6 +6,8 @@ import metalPalladiumImg from '@/assets/metal-palladium.jpg';
 import metalPlatinumImg from '@/assets/metal-platinum.jpg';
 import nestleAsset from '@/assets/logo-nestle.png.asset.json';
 import { US_DOMAIN_MAP } from '@/data/usStockUniverse';
+import { SHARE_LOGOS } from '@/data/symbolLogos';
+import { shareLogoUrl } from '@/lib/symbolLogo';
 
 /**
  * Module-level in-memory image cache.
@@ -251,6 +253,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
 
 const STORAGE_KEY = 'stock-logo-resolved-v24';
 const STORAGE_ASSET_VERSION = LOGO_ASSET_VERSION;
+/** A share without a picture is remembered for a week. A new list of addresses ends that at once. */
+const MAP_VERSION = `${LOGO_ASSET_VERSION}-${SHARE_LOGOS.length}`;
 /** Version marker stored alongside the symbol→URL entries under STORAGE_KEY. */
 const VERSION_FIELD = '__logoVersion';
 const LOCAL_MANUAL_LOGOS: Record<string, string> = {
@@ -268,14 +272,14 @@ const resolved: Record<string, string> = (() => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : {};
-    if (!parsed || typeof parsed !== 'object') return { [VERSION_FIELD]: STORAGE_ASSET_VERSION };
-    if (parsed[VERSION_FIELD] !== STORAGE_ASSET_VERSION) {
-      const fresh = { [VERSION_FIELD]: STORAGE_ASSET_VERSION };
+    if (!parsed || typeof parsed !== 'object') return { [VERSION_FIELD]: MAP_VERSION };
+    if (parsed[VERSION_FIELD] !== MAP_VERSION) {
+      const fresh = { [VERSION_FIELD]: MAP_VERSION };
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh)); } catch {}
       return fresh;
     }
     return parsed;
-  } catch { return { [VERSION_FIELD]: STORAGE_ASSET_VERSION }; }
+  } catch { return { [VERSION_FIELD]: MAP_VERSION }; }
 })();
 
 // Force-reset cached resolutions for any symbol with a local manual logo so the
@@ -321,14 +325,15 @@ function getInitials(symbol: string, name?: string): string {
   return cleanSymbol(symbol).slice(0, 2);
 }
 
-/** Bundled artwork, then the one stored file for this symbol (none is requested when nothing is stored). */
+/** Bundled artwork, then one picture for this symbol: the known address of an F&O share that has no file
+ *  in our own store, else the stored file (none is requested when nothing is stored). */
 function sourcesFor(sym: string): string[] {
   const local = LOCAL_MANUAL_LOGOS[sym];
   const cached = resolved[sym];
   return [...new Set([
     !isFallback(cached) && cached,
     local && `${local}?v=${encodeURIComponent(`${STORAGE_ASSET_VERSION}-${sym}`)}`,
-    storedLogoUrl(sym),
+    shareLogoUrl(sym) ?? storedLogoUrl(sym),
   ].filter((url): url is string => !!url))];
 }
 
@@ -1317,7 +1322,7 @@ const TOP_PRIORITY_BUILTINS = new Set<BuiltInLogoKind>([
 interface Props {
   symbol: string;
   name?: string;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
 }
 
@@ -1374,6 +1379,7 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
 
   // ---- size tokens -----------------------------------------------------
   const sizeMap = {
+    xs: { box: 'w-6 h-6', text: 'text-[10px]', px: 24 },
     sm: { box: 'w-8 h-8', text: 'text-[10px]', px: 32 },
     md: { box: 'w-10 h-10', text: 'text-[11px]', px: 40 },
     lg: { box: 'w-12 h-12', text: 'text-[13px]', px: 48 },
@@ -1423,12 +1429,13 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
           alt={name || symbol}
           width={renderPx}
           height={renderPx}
-          loading="eager"
+          // The F&O list has over 200 shares: those from the function load when they come into view.
+          loading={src.includes('/tools-symbol-logo') ? 'lazy' : 'eager'}
           decoding={isKnownGood ? 'sync' : 'async'}
           // React 18 only forwards the lowercase attribute to the DOM.
           {...{ fetchpriority: isKnownGood ? 'high' : 'auto' }}
           draggable={false}
-          className={`relative w-full h-full object-contain p-[2px] ${isKnownGood ? '' : 'transition-opacity duration-150'} ${showImage ? 'opacity-100' : 'opacity-0'}`}
+          className={`relative w-full h-full ${src.includes('/tools-symbol-logo') ? 'object-cover' : 'object-contain p-[2px]'} ${isKnownGood ? '' : 'transition-opacity duration-150'} ${showImage ? 'opacity-100' : 'opacity-0'}`}
           onLoad={(e) => {
             const img = e.currentTarget;
             // Reject tiny favicons (<24px) — Google sometimes returns 16x16

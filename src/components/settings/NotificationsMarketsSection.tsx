@@ -1,16 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Bell, BellOff, ChevronDown } from 'lucide-react';
+import { Bell, BellOff, ChevronDown, Lock } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import { useSubscription } from '@/hooks/useSubscription';
 import { useNotificationPrefs, type NotificationPrefs, type NotificationSwitch } from '@/hooks/useNotificationPrefs';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { IS_NATIVE } from '@/lib/isNative';
-import { detectUserTimezone, getCryptoScheduledSlots, getStockMarketSlots, MARKET_LABELS, type MarketId } from '@/lib/marketHours';
+import { detectUserTimezone, getMarketSlots, MARKET_LABELS, type MarketId } from '@/lib/marketHours';
 import { getNotificationPermissionStatus, requestPushPermission } from '@/lib/pushNotifications';
 import { cn } from '@/lib/utils';
+import { PAID_SWITCHES } from '../../../supabase/functions/_shared/notifications/policy';
 
 interface Row { keys: NotificationSwitch[]; label: string; text: string }
 
@@ -22,7 +25,7 @@ const TRADES: Row[] = [
 const PRICES: Row[] = [
   { keys: ['price_alerts'], label: 'Price alerts', text: 'A price reached the level you set' },
   { keys: ['watchlist_alerts'], label: 'Watchlist', text: 'A stock you watch moved 3% or more' },
-  { keys: ['portfolio_updates'], label: 'Holdings', text: 'A holding moved 3% or more. Paid plans' },
+  { keys: ['portfolio_updates'], label: 'Holdings', text: 'A holding moved 3% or more' },
 ];
 const TIPS: Row = { keys: ['education'], label: 'Learning tips', text: 'One short lesson a day' };
 const NEWS: Row = { keys: ['announcements'], label: 'App news', text: 'New features and important changes' };
@@ -37,14 +40,19 @@ export default function NotificationsMarketsSection() {
   // The jobs behind these two are not set up on every backend.
   const marketNotices = useFeatureEnabled('market_notices_enabled', true);
   const on = prefs?.notifications_enabled !== false;
+  // Unknown while the plan loads or could not be read: then the switch is neither offered nor locked.
+  const { plan, loading: planLoading } = useSubscription();
+  const paid = plan !== 'starter';
 
-  const rows = (list: Row[]) => list.map((row) => (
+  const rows = (list: Row[]) => list.map((row) => (row.keys.some((k) => (PAID_SWITCHES as readonly string[]).includes(k)) && !paid ? (
+    planLoading ? <SwitchRow key={row.label} label={row.label} text={row.text} disabled checked={false} onChange={() => {}} /> : <PaidRow key={row.label} label={row.label} text={row.text} />
+  ) : (
     <SwitchRow
       key={row.label} label={row.label} text={row.text} disabled={!on}
       checked={!!prefs && row.keys.some((k) => prefs[k])}
       onChange={(v) => void save(Object.fromEntries(row.keys.map((k) => [k, v])))}
     />
-  ));
+  )));
 
   return (
     <section className="px-4 pt-6" aria-labelledby="notification-settings">
@@ -100,6 +108,19 @@ export function SwitchRow({ label, text, checked, disabled, onChange }: { label:
   );
 }
 
+/** A message of the paid plans. The server checks the plan as well, whatever is saved here. */
+function PaidRow({ label, text }: { label: string; text: string }) {
+  return (
+    <div className="flex min-h-14 items-center justify-between gap-4 py-2.5">
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5 text-sm font-medium text-foreground"><Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />{label}</span>
+        <span className="block text-xs text-muted-foreground">{text}. Part of the paid plans.</span>
+      </span>
+      <Button asChild size="sm" variant="outline" className="min-h-9 shrink-0"><Link to="/credits" aria-label={`${label}: see the plans`}>See plans</Link></Button>
+    </div>
+  );
+}
+
 /** Says only something when this device would stay silent. */
 function DevicePermission({ userId }: { userId: string }) {
   const [state, setState] = useState<string | null>(null);
@@ -151,8 +172,8 @@ function MarketTimes({ prefs, disabled, save }: { prefs: NotificationPrefs; disa
   };
   return (
     <Card title="Market times" dim={disabled}>
-      {(['IN', 'US', 'CRYPTO'] as MarketId[]).map((market) => {
-        const slots = market === 'CRYPTO' ? getCryptoScheduledSlots(zone) : getStockMarketSlots(market, zone);
+      {(['IN', 'FNO', 'MCX', 'US', 'CRYPTO'] as MarketId[]).map((market) => {
+        const slots = getMarketSlots(market, zone);
         const on = chosen.includes(market);
         const active = slots.filter((s) => isOn(market, s.id));
         return (
@@ -178,6 +199,7 @@ function MarketTimes({ prefs, disabled, save }: { prefs: NotificationPrefs; disa
           </Collapsible>
         );
       })}
+      <p className="py-3 text-xs text-muted-foreground">Special sessions such as Muhurat trading come with the same switches.</p>
     </Card>
   );
 }

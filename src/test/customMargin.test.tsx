@@ -15,6 +15,9 @@ vi.mock('@/components/tools/ToolLayout', () => ({ default: ({ children }: { chil
 
 import MarginPage from '@/pages/tools/MarginPage';
 
+// jsdom has none, and the slider measures its grip.
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+
 const [leverage, interest] = MARGIN_FIELDS.IN;
 const [fno] = MARGIN_FIELDS.fno;
 
@@ -59,31 +62,66 @@ describe('custom margin page', () => {
 
   it('saves only what was changed, and shows each market on its own', async () => {
     open();
-    const field = await screen.findByLabelText(/Leverage/);
+    const field = await screen.findByRole('textbox', { name: 'Leverage' });
     expect(field).toHaveValue('3');
     fireEvent.click(screen.getByRole('tab', { name: 'US' }));
-    expect(screen.getByLabelText(/Leverage/)).toHaveValue('2');
+    expect(screen.getByRole('textbox', { name: 'Leverage' })).toHaveValue('2');
     expect(screen.queryByLabelText(/Pledge/)).toBeNull();
-    fireEvent.change(screen.getByLabelText(/Leverage/), { target: { value: '4' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Leverage' }), { target: { value: '4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('save_custom_margin', { _settings: { us_stock_leverage: 4 } }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
-    expect(screen.getByLabelText(/Leverage/)).toHaveValue('4');
+    expect(screen.getByRole('textbox', { name: 'Leverage' })).toHaveValue('4');
     fireEvent.click(screen.getByRole('tab', { name: 'India' }));
-    expect(screen.getByLabelText(/Leverage/)).toHaveValue('3');
+    expect(screen.getByRole('textbox', { name: 'Leverage' })).toHaveValue('3');
   });
 
   it('keeps what is being typed when newer values arrive', async () => {
     open();
-    fireEvent.change(await screen.findByLabelText(/Leverage/), { target: { value: '5' } });
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Leverage' }), { target: { value: '5' } });
     row.current = { stock_leverage: 7 };
     await act(async () => { await client.refetchQueries({ queryKey: ['custom-margin', 'u1'] }); });
-    expect(screen.getByLabelText(/Leverage/)).toHaveValue('5');
+    expect(screen.getByRole('textbox', { name: 'Leverage' })).toHaveValue('5');
+  });
+
+  it('shows what the slider sets, for the number and for the example', async () => {
+    row.current = { stock_leverage: 4, stock_interest_pct: 12 };
+    open();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Leverage' })).toHaveValue('4'));
+    expect(screen.getByText('₹25,000')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Leverage, slider' }), { key: 'End' });
+    expect(screen.getByRole('textbox', { name: 'Leverage' })).toHaveValue('10');
+    expect(screen.getByText('₹90,000')).toBeInTheDocument();
+  });
+
+  it('switches the own F&O margin on and off; an emptied field is an error and not "off"', async () => {
+    open();
+    fireEvent.click(await screen.findByRole('tab', { name: 'F&O' }));
+    expect(screen.queryByRole('textbox', { name: 'Margin' })).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: 'Set my own margin' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Margin' }), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(rpc).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Margin' }), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(rpc).toHaveBeenLastCalledWith('save_custom_margin', { _settings: { fno_margin_pct: 0.2 } }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
+    fireEvent.click(screen.getByRole('switch', { name: 'Set my own margin' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(rpc).toHaveBeenLastCalledWith('save_custom_margin', { _settings: { fno_margin_pct: null } }));
+  });
+
+  it('writes the replay costs only when they are changed', async () => {
+    open();
+    fireEvent.click(await screen.findByRole('tab', { name: 'F&O' }));
+    expect(localStorage.getItem('replay:overrides:v1')).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Brokerage per order' }), { target: { value: '15' } });
+    expect(JSON.parse(localStorage.getItem('replay:overrides:v1')!)).toMatchObject({ feePerOrder: 15 });
   });
 
   it('does not save a value outside the limits', async () => {
     open();
-    fireEvent.change(await screen.findByLabelText(/Leverage/), { target: { value: '50' } });
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Leverage' }), { target: { value: '50' } });
     expect(screen.getByText('Use a number from 1 to 10.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(rpc).not.toHaveBeenCalled();
@@ -93,7 +131,7 @@ describe('custom margin page', () => {
     localStorage.setItem('custom-margin:v1:u1', JSON.stringify({ stock_leverage: 6 }));
     row.current = { stock_leverage: 6 };
     open();
-    expect(screen.getByLabelText(/Leverage/)).toHaveValue('6'); // on the first paint
+    expect(screen.getByRole('textbox', { name: 'Leverage' })).toHaveValue('6'); // on the first paint
     await waitFor(() => expect(client.isFetching()).toBe(0));
   });
 
@@ -101,6 +139,6 @@ describe('custom margin page', () => {
     plan.current = 'starter_plus';
     open();
     expect(screen.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/credits');
-    expect(screen.queryByLabelText(/Leverage/)).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Leverage' })).toBeNull();
   });
 });

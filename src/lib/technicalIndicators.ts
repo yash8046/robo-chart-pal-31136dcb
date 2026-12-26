@@ -45,11 +45,14 @@ export function calcSMA(closes: number[], period: number): number[] {
 export function calcEMA(closes: number[], period: number): number[] {
   const k = 2 / (period + 1);
   const result: number[] = [];
-  let ema = closes[0];
+  // The average of another average has no values at its start. Counted from there, one empty value made
+  // everything after it empty, and indicators such as STC, SMI and Mass Index never showed a line.
+  let start = 0;
+  while (start < closes.length && Number.isNaN(closes[start])) start++;
+  let ema = closes[start];
   for (let i = 0; i < closes.length; i++) {
-    if (i === 0) ema = closes[0];
-    else ema = closes[i] * k + ema * (1 - k);
-    result.push(i < period - 1 ? NaN : ema);
+    if (i > start && !Number.isNaN(closes[i])) ema = closes[i] * k + ema * (1 - k);
+    result.push(i < start + period - 1 ? NaN : ema);
   }
   return result;
 }

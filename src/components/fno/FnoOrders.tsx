@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { InstrumentLogo } from '@/components/fno/ContractLogo';
 import FnoLoadFailed from '@/components/fno/FnoLoadFailed';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,11 +29,12 @@ const istDay = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { time
 interface Level { key: string; label: string; value: number }
 interface Edit { title: string; levels: Level[]; save: (values: Record<string, number>) => Promise<unknown> }
 
-function Row({ side, name, detail, value, note, children }: { side: 'buy' | 'sell'; name: string; detail: ReactNode; value: ReactNode; note?: ReactNode; children?: ReactNode }) {
+function Row({ symbol, side, name, detail, value, note, children }: { symbol: string; side: 'buy' | 'sell'; name: string; detail: ReactNode; value: ReactNode; note?: ReactNode; children?: ReactNode }) {
   return (
     <li className="px-4 py-3.5">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        <InstrumentLogo symbol={symbol} />
+        <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold"><span className={side === 'buy' ? 'text-gain' : 'text-loss'}>{side === 'buy' ? 'Buy' : 'Sell'}</span> {name}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{detail}</p>
         </div>
@@ -170,13 +172,13 @@ export default function FnoOrders({ hideWhenEmpty, title }: { /** For a page tha
         <ul className="divide-y divide-border/60 rounded-2xl border border-border/60 bg-card">
           {tab === 'open' && <>
             {lists.limits.map(o => (
-              <Row key={o.id} side={o.side} name={contractLabel(o)} detail={`${lotsText(o.lots)} · ${fmtExpiry(o.expiry)}`} value={rupees(o.limit_price ?? 0)}
+              <Row key={o.id} symbol={o.instrument} side={o.side} name={contractLabel(o)} detail={`${lotsText(o.lots)} · ${fmtExpiry(o.expiry)}`} value={rupees(o.limit_price ?? 0)}
                 note={`${o.status === 'pending' ? `Starts ${fmtExpiry(o.trading_day)}` : 'Waiting for this price'}${o.locked_amount > 0 ? ` · ${inr(o.locked_amount, 0)} set aside` : ''}`}>
                 <Actions name={contractLabel(o)} busy={busyId === o.id} onEdit={() => changeLimit(o)} onCancel={() => cancel(o)} />
               </Row>
             ))}
             {lists.brackets.map(g => (
-              <Row key={g.id} side={g.stop.side} name={contractLabel(g.stop)} detail={`Exit of ${lotsText(g.stop.lots)} · ${fmtExpiry(g.stop.expiry)}`}
+              <Row key={g.id} symbol={g.stop.instrument} side={g.stop.side} name={contractLabel(g.stop)} detail={`Exit of ${lotsText(g.stop.lots)} · ${fmtExpiry(g.stop.expiry)}`}
                 value={<><span className="block"><span className="text-xs text-muted-foreground">Target </span>{rupees(g.target.limit_price ?? 0)}</span><span className="block"><span className="text-xs text-muted-foreground">Stop </span>{rupees(g.stop.limit_price ?? 0)}</span></>}>
                 <Actions name={contractLabel(g.stop)} busy={false} onEdit={() => changeBracket(g)} />
               </Row>
@@ -185,7 +187,7 @@ export default function FnoOrders({ hideWhenEmpty, title }: { /** For a page tha
           {tab === 'gtt' && lists.gtt.map(group => {
             const g = group[0];
             return (
-              <Row key={g.group_id} side={g.side} name={contractLabel(g)} detail={`${lotsText(g.lots)} · ${fmtExpiry(g.expiry)}`}
+              <Row key={g.group_id} symbol={g.instrument} side={g.side} name={contractLabel(g)} detail={`${lotsText(g.lots)} · ${fmtExpiry(g.expiry)}`}
                 value={group.map(x => <span key={x.id} className="block"><span className="text-xs text-muted-foreground">{x.trigger_dir === 'above' ? 'Rises to ' : 'Falls to '}</span>{rupees(x.trigger_price)}</span>)}
                 note={`${g.order_type === 'market' ? 'Then a market order' : `Then a limit order at ${group.map(x => rupees(x.limit_price ?? 0)).join(' or ')}`} · until ${istDay(g.expires_at)}`}>
                 <Actions name={contractLabel(g)} busy={busyId === g.group_id} onEdit={() => changeGtt(group)} onCancel={() => cancelGtt(group)} />
@@ -193,14 +195,14 @@ export default function FnoOrders({ hideWhenEmpty, title }: { /** For a page tha
             );
           })}
           {tab === 'amo' && lists.amo.map(o => (
-            <Row key={o.id} side={o.side} name={contractLabel(o)} detail={`${lotsText(o.lots)} · ${fmtExpiry(o.expiry)}`} value={rupees(o.limit_price ?? 0)}
+            <Row key={o.id} symbol={o.instrument} side={o.side} name={contractLabel(o)} detail={`${lotsText(o.lots)} · ${fmtExpiry(o.expiry)}`} value={rupees(o.limit_price ?? 0)}
               note={`Placed ${o.release_at ? istTime(o.release_at) : 'at the next open'}${o.locked_amount > 0 ? ` · ${inr(o.locked_amount, 0)} set aside` : ''}`}>
               <Actions name={contractLabel(o)} busy={busyId === o.id} onEdit={() => changeLimit(o)} onCancel={() => cancel(o)} />
             </Row>
           ))}
           {tab === 'history' && lists.history.map(item => {
             const h = historyText(item);
-            return <Row key={item.id} side={h.side} name={h.name} detail={`${lotsText(h.lots)} · ${fmtExpiry(h.expiry)}${item.at ? ` · ${istTime(new Date(item.at).toISOString())}` : ''}`} note={h.reason || undefined}
+            return <Row key={item.id} symbol={(item.kind === 'gtt' ? item.gtt : item.order).instrument} side={h.side} name={h.name} detail={`${lotsText(h.lots)} · ${fmtExpiry(h.expiry)}${item.at ? ` · ${istTime(new Date(item.at).toISOString())}` : ''}`} note={h.reason || undefined}
               value={<><span className="block">{h.price !== null ? rupees(h.price) : ''}</span><span className={cn('block text-xs', h.tone === 'gain' ? 'text-gain' : h.tone === 'loss' ? 'text-loss' : 'text-muted-foreground')}>{h.status}</span></>} />;
           })}
         </ul>

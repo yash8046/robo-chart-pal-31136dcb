@@ -37,7 +37,8 @@ export function fnoContractCode(args: {
   if (monthIdx < 0 || monthIdx > 11) return null;
   const monthAbbr = MONTH_ABBR[monthIdx];
   const monthChar = WEEKLY_MONTH_CHAR[monthIdx];
-  const sym = symbol.toUpperCase().replace(/[^A-Z]/g, '');
+  // As listed: M&M26DECFUT, BAJAJ-AUTO26DECFUT, 360ONE26DECFUT.
+  const sym = symbol.toUpperCase().trim();
   if (!sym) return null;
 
   if (mcx) {

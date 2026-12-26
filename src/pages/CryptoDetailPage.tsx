@@ -5,6 +5,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
 import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, Activity, ArrowUpRight, ArrowDownRight, Repeat, DollarSign, Layers, Maximize2, CandlestickChart, ChevronDown, Share2, Bookmark, BookmarkCheck } from 'lucide-react';
 import { shareAsset } from '@/lib/shareAsset';
+import { useWatchlist } from '@/hooks/useWatchlist';
 import { toast } from 'sonner';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
@@ -13,6 +14,7 @@ import { fetchKlines, type BinanceCandle } from '@/lib/binanceApi';
 import DetailPriceChart from '@/components/DetailPriceChart';
 import { detailChangeReference, intradaySeconds } from '@/lib/detailTimeframes';
 import { useLiveCryptoPrice } from '@/hooks/useLivePrice';
+import { knownCoinPrice } from '@/lib/knownAsset';
 import { formatPrice, formatCompactINR as formatCompactINR_central } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import AnimatedNumber from '@/components/AnimatedNumber';
@@ -127,7 +129,6 @@ export default function CryptoDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { setSelectedPair, usdToInr, loadExchangeRate } = useCryptoStore(useShallow((s) => ({ setSelectedPair: s.setSelectedPair, usdToInr: s.usdToInr, loadExchangeRate: s.loadExchangeRate })));
-  const [stats, setStats] = useState<Stats | null>(null);
   const [range52w, setRange52w] = useState<{ high: number; low: number } | null>(null);
   const [interval, setInterval] = useState('1m');
   const [sipOpen, setSipOpen] = useState(false);
@@ -140,7 +141,22 @@ export default function CryptoDetailPage() {
   const pairInfo = CRYPTO_PAIRS.find(p => p.symbol === pair);
   const history = useCryptoData(pair, interval === '5Y' ? '1M' : interval);
   const changeReference = detailChangeReference(history.candles, interval, undefined, true);
-  const currentPrice = stats?.lastPrice || history.livePrice;
+
+  // Live price + 24h stats: single subscription to the centralized live
+  // market store (fed by the ONE Binance WebSocket in liveMarketBootstrap).
+  // Read directly, so a price the list already has is on the first paint.
+  const liveQuote = useLiveCryptoPrice(pair);
+  const stats = useMemo<Stats | null>(() => liveQuote ? {
+    lastPrice: liveQuote.price,
+    changePct: liveQuote.changePct,
+    high: liveQuote.high ?? 0,
+    low: liveQuote.low ?? 0,
+    volume: liveQuote.volume ?? 0,
+    quoteVolume: liveQuote.quoteVolume ?? 0,
+  } : null, [liveQuote]);
+  const known = useMemo(() => knownCoinPrice(pair), [pair]);
+  const confirmedPrice = stats?.lastPrice || history.livePrice;
+  const currentPrice = confirmedPrice || known || 0;
   const selectedChangePct = changeReference && currentPrice > 0 ? (currentPrice - changeReference) / changeReference * 100 : null;
 
   // Tabs — mirror the stock detail experience. Default to AI Insights on
@@ -160,18 +176,11 @@ export default function CryptoDetailPage() {
   }, [pair, activeTab]);
 
   // ── Favorites (shared key with CryptoWatchlist) ──
-  const FAV_KEY = 'crypto-watchlist-favorites';
-  const readFavs = (): string[] => {
-    try { const v = localStorage.getItem(FAV_KEY); if (v) return JSON.parse(v); } catch {}
-    return ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT'];
-  };
-  const [favorites, setFavorites] = useState<string[]>(readFavs);
-  const isFav = favorites.includes(pair);
-  const toggleFav = () => {
-    const next = isFav ? favorites.filter(s => s !== pair) : [...favorites, pair];
-    setFavorites(next);
-    try { localStorage.setItem(FAV_KEY, JSON.stringify(next)); } catch {}
-    toast.success(isFav ? `${pairInfo?.label || pair} removed from watchlist` : `${pairInfo?.label || pair} added to watchlist`);
+  const watchlist = useWatchlist('crypto');
+  const isFav = watchlist.has(pair);
+  const toggleFav = async () => {
+    const result = await watchlist.toggle(pair);
+    if (result !== 'refused') toast.success(`${pairInfo?.label || pair} ${result === 'added' ? 'added to' : 'removed from'} watchlist`);
   };
   useEffect(() => {
     setSelectedPair(pair);
@@ -193,19 +202,8 @@ export default function CryptoDetailPage() {
     return () => { viewTrackedRef.current = false; };
   }, [pair, pairInfo, awardPageXP, trackFeatureUse]);
 
-  // Live price + 24h stats: single subscription to the centralized live
-  // market store (fed by the ONE Binance WebSocket in liveMarketBootstrap).
-  const liveQuote = useLiveCryptoPrice(pair);
   useEffect(() => {
     if (!liveQuote) return;
-    setStats({
-      lastPrice: liveQuote.price,
-      changePct: liveQuote.changePct,
-      high: liveQuote.high ?? 0,
-      low: liveQuote.low ?? 0,
-      volume: liveQuote.volume ?? 0,
-      quoteVolume: liveQuote.quoteVolume ?? 0,
-    });
     updateRecentlyViewedCrypto({
       symbol: pair,
       name: pairInfo?.label || pair,
@@ -318,18 +316,19 @@ export default function CryptoDetailPage() {
               value={currentPrice}
               cacheKey={`crypto:${pair}`}
               format={v => formatPrice(v, 'USD')}
-              className="font-mono text-[32px] font-bold tracking-tight text-foreground"
+              className={`font-mono text-[32px] font-bold tracking-tight text-foreground transition-opacity duration-200 ${confirmedPrice ? '' : 'opacity-60'}`}
             />
           </div>
-          {selectedChangePct !== null && (
-            <div className="flex items-center gap-2 mt-1" data-detail-change>
-              <span className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-full flex items-center gap-0.5 ${isUp ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
+          {/* Always there, so nothing below it jumps when the candles arrive. */}
+          <div className="flex items-center gap-2 mt-1" data-detail-change>
+            <span className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-full flex items-center gap-0.5 ${selectedChangePct === null ? 'bg-muted/40 text-muted-foreground' : isUp ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
+              {selectedChangePct === null ? '—' : <>
                 {isUp ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
                 {selectedChangePct >= 0 ? '+' : ''}{selectedChangePct.toFixed(2)}%
-              </span>
-              <span className="text-[10px] text-muted-foreground/50 font-mono">{interval}</span>
-            </div>
-          )}
+              </>}
+            </span>
+            <span className="text-[10px] text-muted-foreground/50 font-mono">{interval}</span>
+          </div>
         </div>
 
         {/* Banner between the price summary and the chart/detail content. */}
@@ -523,6 +522,7 @@ export default function CryptoDetailPage() {
         onClose={() => setSipOpen(false)}
         defaultAssetType="crypto"
         defaultSymbol={pair}
+        priceInr={confirmedPrice ? confirmedPrice * usdToInr : null}
       />
     </div>
   );

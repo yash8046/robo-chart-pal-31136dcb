@@ -1,25 +1,29 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import MarketViewTabs from '@/components/home/MarketViewTabs';
 import { Button } from '@/components/ui/button';
-import { Compass, Search, Star, Wallet, X, ChevronRight } from 'lucide-react';
+import { Compass, Star, Wallet, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { MarketIndicesBar } from '@/components/MarketIndices';
+import MarketIndices from '@/components/MarketIndices';
 import { Skeleton } from '@/components/ui/skeleton';
 import FnoPositions from '@/components/fno/FnoPositions';
+import FnoSearch, { WatchButton } from '@/components/fno/FnoSearch';
+import { ContractLogo, InstrumentLogo } from '@/components/fno/ContractLogo';
+import MarketClosedCard from '@/components/home/MarketClosedCard';
+import WatchlistTabs from '@/components/watchlist/WatchlistTabs';
+import { useWatchlist } from '@/hooks/useWatchlist';
 import type { FnoTicket } from '@/components/fno/FnoTradeSheet';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
 import type { LiveChainResult, LiveFuturesResult } from '@/lib/fno/liveChain';
 import { useContractPrices, type InstrumentContract } from '@/lib/fno/contractPrices';
 import { requestLiveFno } from '@/lib/fno/liveRequest';
 import {
-  contractKey, contractName, daysToExpiry, futureContract, isWatched, liveContract, popularContracts,
-  readRecent, readWatch, recordRecent, toggleWatch, topMovers, withLive, type FnoContractItem, type SavedContract,
+  contractKey, contractName, daysToExpiry, FNO_LISTS_EVENT, popularContracts,
+  readRecent, recordRecent, topMovers, withLive, type FnoContractItem, type SavedContract,
 } from '@/lib/fno/explore';
 import { isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 import type { FnoSection } from '../shell/sections';
-import { nseLogoPath, symbolLogoUrl } from '@/lib/tools/symbolLogo';
 
 const PANES = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -73,7 +77,7 @@ function useMcxFuturePrices(markets: readonly { symbol: string; label: string }[
 
 function useSaved(read: () => SavedContract[]) {
   const [v, setV] = useState(read);
-  useEffect(() => { const f = () => setV(read()); window.addEventListener('fno-lists', f); window.addEventListener('storage', f); return () => { window.removeEventListener('fno-lists', f); window.removeEventListener('storage', f); }; }, [read]);
+  useEffect(() => { const f = () => setV(read()); window.addEventListener(FNO_LISTS_EVENT, f); window.addEventListener('storage', f); return () => { window.removeEventListener(FNO_LISTS_EVENT, f); window.removeEventListener('storage', f); }; }, [read]);
   return v;
 }
 
@@ -84,54 +88,11 @@ const savedRef = (c: SavedContract): InstrumentContract | null => !c.expiry || c
 const pctText = (p: number | null) => p == null ? '—' : `${p > 0 ? '+' : ''}${p.toFixed(2)}%`;
 const tone = (p: number | null) => p == null || p === 0 ? 'text-muted-foreground' : p > 0 ? 'text-gain' : 'text-loss';
 
-// Indices never have an underlying logo — show the colored TypeBadge
-// directly. Stock & commodity futures/options use the TradingView
-// SVG proxy same as ZS does on its contract cards.
-const INDEX_UNDERLYINGS = new Set(['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY', 'SENSEX', 'BANKEX']);
-
-function TypeBadge({ type }: { type: FnoContractItem['type'] }) {
-  return <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-full text-[10px] font-bold',
-    type === 'CE' ? 'bg-gain/10 text-gain' : type === 'PE' ? 'bg-loss/10 text-loss' : 'bg-primary/10 text-primary')}>{type === 'IDX' ? 'IDX' : type}</span>;
-}
-
-/** Combined logo + side badge for an F&O contract card (ZS parity).
- *  Shows the underlying's TradingView-CDN logo with a tiny CE/PE/FUT
- *  pip in the bottom-right; falls back to the colored TypeBadge when
- *  no logo exists or the image fails to load. */
-function ContractLogo({ symbol, type }: { symbol: string; type: FnoContractItem['type'] }) {
-  const [failed, setFailed] = useState(false);
-  const isIndex = INDEX_UNDERLYINGS.has(symbol.toUpperCase());
-  const logo = isIndex ? null : symbolLogoUrl(nseLogoPath(symbol));
-  if (!logo || failed) return <TypeBadge type={type} />;
-  return (
-    <span className="relative inline-block h-8 w-8 shrink-0">
-      <img
-        src={logo}
-        alt=""
-        width={32}
-        height={32}
-        loading="lazy"
-        className="h-8 w-8 rounded-full bg-muted/40 object-contain p-0.5"
-        onError={() => setFailed(true)}
-      />
-      {type !== 'IDX' && (
-        <span className={cn(
-          'absolute -bottom-0.5 -right-0.5 grid h-3.5 min-w-[18px] place-items-center rounded-full border border-background px-0.5 text-[10px] font-bold leading-none',
-          type === 'CE' ? 'bg-gain text-background' : type === 'PE' ? 'bg-loss text-background' : 'bg-primary text-background',
-        )}>
-          {type}
-        </span>
-      )}
-    </span>
-  );
-}
-
 function Heading({ title, action }: { title: string; action?: ReactNode }) {
   return <div className="flex items-center justify-between px-1"><h2 className="text-[13px] font-medium text-foreground">{title}</h2>{action}</div>;
 }
 
 function ContractCard({ c, onOpen }: { c: FnoContractItem; onOpen: (c: FnoContractItem) => void }) {
-  const [watched, setWatched] = useState(() => isWatched(c.key));
   return (
     <div className="relative">
       <button type="button" onClick={() => onOpen(c)} aria-label={`Open ${contractName(c)} quick actions`} className="flex min-h-[92px] w-full flex-col justify-between rounded-xl border border-border/30 bg-card/80 p-3 text-left shadow-sm transition-transform duration-100 active:scale-[0.98]">
@@ -147,10 +108,7 @@ function ContractCard({ c, onOpen }: { c: FnoContractItem; onOpen: (c: FnoContra
           <span className={cn('shrink-0 font-mono text-[11px] tabular-nums', tone(c.changePct))}>{pctText(c.changePct)}</span>
         </div>
       </button>
-      {c.type !== 'IDX' && <button type="button" aria-label={watched ? `Remove ${contractName(c)} from watchlist` : `Add ${contractName(c)} to watchlist`} aria-pressed={watched}
-        onClick={() => { toggleWatch(c); setWatched(w => !w); }} className="absolute right-1 top-1 grid h-9 w-9 place-items-center rounded-full text-muted-foreground active:scale-95">
-        <Star className={cn('h-3.5 w-3.5', watched && 'fill-primary text-primary')} />
-      </button>}
+      {c.type !== 'IDX' && <div className="absolute right-0 top-0"><WatchButton item={c} name={contractName(c)} /></div>}
     </div>
   );
 }
@@ -219,8 +177,6 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
   const [params, setParams] = useSearchParams();
   const pane: Pane = (PANES.find(p => p.key === params.get('pane'))?.key) ?? 'explore';
   const setPane = (p: Pane) => setParams(n => { const x = new URLSearchParams(n); if (p === 'explore') x.delete('pane'); else x.set('pane', p); return x; }, { replace: true });
-  const [query, setQuery] = useState('');
-  const [focused, setFocused] = useState(false);
   const symbol = inst.symbol;
   const mcxMarkets = useMemo(() => MCX_MARKETS.filter(m => instruments.some(i => i.symbol === m.symbol && i.kind === 'commodity')), [instruments]);
   const mcxPricesQuery = useMcxFuturePrices(mcxMarkets);
@@ -239,7 +195,9 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
   }, [symbol, expiry, rows, board, popular, quote, change]);
   // Saved contracts of other instruments or expiries are not in this chain: their prices are asked for one
   // by one, because the saved number is the one from the last visit.
-  const savedRecent = useSaved(readRecent), savedWatch = useSaved(readWatch);
+  const savedRecent = useSaved(readRecent);
+  const watchlist = useWatchlist('fno');
+  const savedWatch = watchlist.items as SavedContract[];
   const priceOf = useContractPrices((pane === 'watchlist' ? savedWatch : pane === 'explore' ? savedRecent : []).flatMap(c => liveMap.has(c.key) ? [] : savedRef(c) ?? []));
   const priced = (saved: SavedContract[]) => withLive(saved, liveMap).map(c => {
     const ref = c.live ? null : savedRef(c), now = ref && priceOf(ref);
@@ -263,263 +221,8 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
     if (i) recordRecent({ key: contractKey(s, 'IDX'), symbol: s, type: 'IDX', ltp: s === symbol && quote ? quote.spot : 0, changePct: s === symbol ? change : null });
   };
 
-  // F&O Explore search.
-  //
-  // One card per matched instrument:
-  //   • Bare query ("ni", "nifty", "gold")       → underlying card; opens
-  //     the contract sheet for its nearest-expiry FUT (View Chart / Buy /
-  //     Sell / Depth etc.).
-  //   • With a strike ("nifty 25500")            → BOTH a CE and PE card at
-  //     that strike; tap opens the sheet for the specific leg.
-  //   • With strike + side ("nifty 25500 ce")    → that one leg only.
-  //
-  // Picking a cross-symbol result switches to that symbol and queues a
-  // pending inspect; the sheet opens once the new symbol's live rows and
-  // futures board load.
-  type PendingInspect =
-    | { symbol: string; kind: 'FUT' }
-    | { symbol: string; kind: 'CE' | 'PE'; strike: number };
-  const [pendingInspect, setPendingInspect] = useState<PendingInspect | null>(null);
-
-  const inspectFromSeed = (p: PendingInspect): boolean => {
-    if (p.symbol !== symbol) return false;
-    if (p.kind === 'FUT') {
-      const front = board[0];
-      if (!front) return false;
-      const fut = futureContract(symbol, front);
-      if (!fut) return false;
-      openContract(fut);
-      return true;
-    }
-    if (!rows.length || !expiry) return false;
-    const seed: FnoContractItem = {
-      key: contractKey(symbol, p.kind, expiry, p.strike),
-      symbol,
-      type: p.kind,
-      strike: p.strike,
-      expiry,
-      ltp: 0,
-      changePct: null,
-    };
-    const hydrated = liveContract(seed, expiry, rows, board) ?? seed;
-    openContract(hydrated);
-    return true;
-  };
-
-  // Resolve queued pending inspect when the new symbol's data arrives.
-  useEffect(() => {
-    if (!pendingInspect) return;
-    if (inspectFromSeed(pendingInspect)) setPendingInspect(null);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingInspect, symbol, rows, board, expiry]);
-
-  type SearchResult = {
-    id: string;
-    label: string;
-    sub: string;
-    sideBadge?: 'CE' | 'PE';
-    logoUrl?: string | null;
-    onPick: () => void;
-  };
-
-  // ZS-parity upstream fallback. When the user's query matches thin local
-  // instrument results (fewer than 3) we hit `tools-fno-search`, which
-  // searches `fno_instrument_specs` and falls back to Groww's search for
-  // broader coverage (and ships logos for stock F&O underlyings).
-  type UpstreamHit = { underlying: string; name: string; segment: string; exchange: string; lotSize: number | null; yahoo: string | null; logoUrl: string | null; source: 'local' | 'groww'; score: number };
-  const [upstreamHits, setUpstreamHits] = useState<UpstreamHit[]>([]);
-  const upstreamSeq = useRef(0);
-  useEffect(() => {
-    const trimmed = query.trim();
-    // Bail early when strikes are embedded ("nifty 25500") — those cards
-    // come from local instruments; the upstream layer is for discovering
-    // new underlyings only.
-    const hasStrike = /\b\d{2,6}\b/.test(trimmed);
-    if (!trimmed || trimmed.length < 2 || hasStrike) {
-      setUpstreamHits([]);
-      return;
-    }
-    const localCount = instruments.filter(i => {
-      const t = trimmed.toLowerCase();
-      return i.symbol.toLowerCase().includes(t) || i.name.toLowerCase().includes(t);
-    }).length;
-    if (localCount >= 3) { setUpstreamHits([]); return; }
-    const seq = ++upstreamSeq.current;
-    const t = window.setTimeout(async () => {
-      try {
-        const { supabase } = await import('@/integrations/supabase/client');
-        const r = await supabase.functions.invoke('tools-fno-search', { body: { query: trimmed, limit: 10 } });
-        if (seq !== upstreamSeq.current || r.error) return;
-        const hits = ((r.data as { hits?: UpstreamHit[] })?.hits ?? []).filter(h => h.underlying);
-        setUpstreamHits(hits);
-      } catch { if (seq === upstreamSeq.current) setUpstreamHits([]); }
-    }, 220);
-    return () => window.clearTimeout(t);
-  }, [query, instruments]);
-
-  const results = useMemo<SearchResult[]>(() => {
-    const raw = query.trim().toLowerCase();
-    if (!raw) return [];
-
-    const tokens = raw.split(/\s+/).filter(Boolean);
-    let strike: number | null = null;
-    let side: 'CE' | 'PE' | null = null;
-    const textToks: string[] = [];
-
-    for (const tok of tokens) {
-      // "25500ce" / "76000pe" composite.
-      const composite = /^(\d{2,6})(ce|pe|c|p|call|put)$/.exec(tok);
-      if (composite) {
-        strike = Number(composite[1]);
-        const s = composite[2];
-        side = (s === 'ce' || s === 'c' || s === 'call') ? 'CE' : 'PE';
-        continue;
-      }
-      if (/^\d{2,6}$/.test(tok)) { strike = Number(tok); continue; }
-      if (tok === 'ce' || tok === 'call' || tok === 'c') { side = 'CE'; continue; }
-      if (tok === 'pe' || tok === 'put' || tok === 'p') { side = 'PE'; continue; }
-      // Noise words we accept without side-effects — the user typed them
-      // to describe intent but they don't change the result shape.
-      if (tok === 'fut' || tok === 'future' || tok === 'futures') continue;
-      if (tok === 'opt' || tok === 'option' || tok === 'options' || tok === 'chain') continue;
-      textToks.push(tok);
-    }
-
-    if (!textToks.length) return [];
-    const joined = textToks.join('');
-
-    const matched = instruments.filter(i => {
-      const sym = i.symbol.toLowerCase();
-      const name = i.name.toLowerCase();
-      return (
-        sym.includes(joined) ||
-        textToks.every(t => sym.includes(t) || name.includes(t))
-      );
-    }).slice(0, 6);
-
-    const dispatch = (p: PendingInspect) => {
-      setQuery('');
-      setFocused(false);
-      if (!inspectFromSeed(p)) {
-        pickSymbol(p.symbol);
-        setPendingInspect(p);
-      }
-    };
-
-    const out: SearchResult[] = [];
-    for (const i of matched) {
-      if (strike != null) {
-        const step = i.strikeStep || 50;
-        const snapped = Math.round(strike / step) * step;
-        const sidesToShow: Array<'CE' | 'PE'> = side ? [side] : ['CE', 'PE'];
-        for (const s of sidesToShow) {
-          out.push({
-            id: `${i.symbol}-${snapped}-${s}`,
-            label: `${i.symbol} ${snapped.toLocaleString('en-IN')} ${s}`,
-            sub: `${s === 'CE' ? 'Call' : 'Put'} · ${i.name}`,
-            sideBadge: s,
-            onPick: () => dispatch({ symbol: i.symbol, kind: s, strike: snapped }),
-          });
-        }
-        continue;
-      }
-      // Bare symbol match — one card. Local instruments already have
-      // trading-engine support so we can open a FUT inspect immediately.
-      out.push({
-        id: `${i.symbol}-u`,
-        label: i.symbol,
-        sub: i.name,
-        onPick: () => dispatch({ symbol: i.symbol, kind: 'FUT' }),
-      });
-    }
-
-    // ZS-parity: append upstream-discovered underlyings not already in
-    // the local matches. Clicking one switches to that symbol and tries
-    // to open a FUT inspect; if the instrument isn't in the live specs
-    // list, that falls back to showing the symbol in explore.
-    if (strike == null) {
-      const seen = new Set(out.map(r => r.label.toUpperCase()));
-      for (const g of upstreamHits) {
-        if (seen.has(g.underlying.toUpperCase())) continue;
-        out.push({
-          id: `${g.underlying}-g`,
-          label: g.underlying,
-          sub: g.source === 'groww' ? `${g.name} · ${g.exchange} · ${g.segment}` : `${g.name}${g.lotSize ? ` · Lot ${g.lotSize}` : ''} · ${g.exchange}`,
-          logoUrl: g.logoUrl,
-          onPick: () => dispatch({ symbol: g.underlying, kind: 'FUT' }),
-        });
-      }
-    }
-
-    return out.slice(0, 20);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, instruments, symbol, rows, board, expiry, upstreamHits]);
-
-  const searchBar = (
-    <div className="relative">
-      <div className={cn('flex items-center gap-2.5 glass-surface rounded-2xl px-4 py-3 transition-all', focused && 'border-primary/30 bg-card/60')}>
-        <Search className="h-4 w-4 flex-shrink-0 text-muted-foreground/40" />
-        <input
-          type="text"
-          aria-label="Search F&O"
-          placeholder="Search NIFTY, GOLD or NIFTY 25500 CE"
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setTimeout(() => setFocused(false), 200)}
-          className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/30"
-        />
-        {query && (
-          <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="p-0.5">
-            <X className="h-3.5 w-3.5 text-muted-foreground/40" />
-          </button>
-        )}
-      </div>
-      {focused && query && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[360px] overflow-y-auto rounded-2xl glass-card-strong shadow-2xl">
-          {results.length ? results.map(r => (
-            <button
-              key={r.id}
-              type="button"
-              onMouseDown={() => r.onPick()}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/20"
-            >
-              {/* Logo (upstream-supplied) or 2-letter fallback — same
-                  grammar as the stock search row. */}
-              {r.logoUrl ? (
-                <img
-                  src={r.logoUrl}
-                  alt=""
-                  width={28}
-                  height={28}
-                  loading="lazy"
-                  className="h-7 w-7 shrink-0 rounded-md bg-muted/40 object-contain"
-                  onError={e => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }}
-                />
-              ) : (
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-muted/40 text-[10px] font-semibold text-muted-foreground">
-                  {r.label.slice(0, 2)}
-                </span>
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-semibold text-foreground">{r.label}</span>
-                <span className="block truncate text-[10px] text-muted-foreground/60">{r.sub}</span>
-              </span>
-              <span className="flex shrink-0 items-center gap-2">
-                {r.sideBadge && (
-                  <span className={cn(
-                    'rounded-full px-2 py-0.5 font-mono text-[10px] font-bold',
-                    r.sideBadge === 'CE' ? 'bg-gain/15 text-gain' : 'bg-loss/15 text-loss',
-                  )}>{r.sideBadge}</span>
-                )}
-                <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
-              </span>
-            </button>
-          )) : <div className="px-4 py-6 text-center text-sm text-muted-foreground/40">No F&amp;O instruments found.</div>}
-        </div>
-      )}
-    </div>
-  );
+  // The page prices the contract and opens its sheet, whatever instrument or expiry it belongs to.
+  const searchBar = <FnoSearch instruments={instruments} onPick={c => { if (c.type === 'IDX') pickSymbol(c.symbol); recordRecent(c); onInspect(c); }} />;
 
   const segments = <MarketViewTabs tabs={PANES} value={pane} onChange={setPane} label="F&O views" />;
 
@@ -539,6 +242,8 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
           <Heading title="Recently Viewed" />
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">{recent.map(c => <SmallItem key={c.key} c={c} onClick={() => openContract(c)} />)}</div>
         </section>}
+
+        <MarketClosedCard tab="fno" />
 
         <section className="space-y-2">
           <Heading title={`Popular Contracts · ${symbol}`} action={quote && <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{inr(quote.spot)}{change != null && <span className={tone(change)}> {pctText(change)}</span>}</span>} />
@@ -565,14 +270,11 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
             {mcxMarkets.map(m => {
               const price = mcxPrices.get(m.symbol);
               return (
-                <button key={m.symbol} type="button" aria-label={`Open ${m.label} MCX`} onClick={() => openUnderlying(m.symbol)} className="flex min-h-[64px] items-center justify-between gap-2 rounded-xl bg-background/40 px-3 py-2 text-left active:scale-[0.98]">
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-0.5 text-xs font-semibold text-foreground"><span className="truncate">{m.label}</span><ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" /></span>
-                    <span className="block truncate text-[10px] text-muted-foreground">{m.symbol}</span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block font-mono text-[12px] font-semibold tabular-nums text-foreground">{price?.ltp ? inr(price.ltp) : mcxPricesQuery.isLoading ? '…' : '—'}</span>
-                    <span className={cn('block font-mono text-[10px] tabular-nums', tone(price?.changePct ?? null))}>{pctText(price?.changePct ?? null)}</span>
+                <button key={m.symbol} type="button" aria-label={`Open ${m.label} MCX`} onClick={() => openUnderlying(m.symbol)} className="flex min-h-[64px] flex-col justify-between gap-1.5 rounded-xl bg-background/40 px-3 py-2 text-left active:scale-[0.98]">
+                  <span className="flex w-full items-center gap-2 text-xs font-semibold text-foreground"><InstrumentLogo symbol={m.symbol} size="xs" /><span className="min-w-0 flex-1 truncate">{m.label}</span><ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" /></span>
+                  <span className="flex w-full items-baseline justify-between gap-2 font-mono tabular-nums">
+                    <span className="text-[12px] font-semibold text-foreground">{price?.ltp ? inr(price.ltp) : mcxPricesQuery.isLoading ? '…' : '—'}</span>
+                    <span className={cn('text-[10px]', tone(price?.changePct ?? null))}>{pctText(price?.changePct ?? null)}</span>
                   </span>
                 </button>
               );
@@ -593,7 +295,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
             {quote.expiries.slice(0, 8).map(e => {
               const d = daysToExpiry(e);
               return <button key={e} type="button" onClick={() => { onExpiryChange(e); onOpen('chain'); }} className={cn('w-[104px] flex-shrink-0 rounded-xl bg-card p-2.5 text-left active:scale-95', e === expiry && 'ring-1 ring-primary/40')}>
-                <p className="truncate text-[10px] font-medium text-muted-foreground">{symbol}</p>
+                <span className="flex items-center justify-between gap-1"><span className="truncate text-[10px] font-medium text-muted-foreground">{symbol}</span><InstrumentLogo symbol={symbol} size="xs" /></span>
                 <p className="text-[13px] font-semibold text-foreground">{fmtExpiry(e)}</p>
                 <p className="text-[10px] text-muted-foreground">{isMonthlyExpiry(inst, e) ? 'Monthly' : 'Weekly'} · <span className="text-primary">{d <= 0 ? 'Today' : `${d}d`}</span></p>
               </button>;
@@ -607,17 +309,16 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
 
   const watchPane = (
     <section aria-label="Watched contracts" className="mx-auto w-full max-w-4xl space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2"><h2 className="text-base font-semibold text-foreground">Watchlist</h2><span className="text-xs tabular-nums text-muted-foreground">{watch.length}</span></div>
-      </div>
+      <h2 className="sr-only">Watchlist</h2>
+      <WatchlistTabs market="fno" />
       {watch.length ? <div className="divide-y divide-border/50">
         {watch.map(c => <div key={c.key} className="flex min-w-0 items-center gap-1 py-1">
           <Button variant="ghost" onClick={() => openContract(c)} aria-label={`Open ${contractName(c)} quick actions`} className="h-auto min-h-[76px] min-w-0 flex-1 justify-start gap-3 whitespace-normal rounded-lg px-2 text-left">
-            <TypeBadge type={c.type} />
+            <ContractLogo symbol={c.symbol} type={c.type} />
             <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-foreground">{c.symbol}{c.strike != null ? ` ${c.strike}` : ''} {c.type === 'FUT' ? 'Future' : c.type === 'CE' ? 'Call' : 'Put'}</span><span className="block text-[11px] text-muted-foreground">{c.expiry ? fmtExpiry(c.expiry) : 'Index'}{!c.live ? ' · Last saved' : ''}</span></span>
             <span className="shrink-0 text-right"><span className="block font-mono text-[13px] font-semibold tabular-nums text-foreground">{c.ltp > 0 ? inr(c.ltp) : '—'}</span><span className={cn('block font-mono text-[11px] tabular-nums', tone(c.changePct))}>{pctText(c.changePct)}</span></span>
           </Button>
-          <Button variant="ghost" size="icon" aria-label={`Remove ${contractName(c)} from watchlist`} title="Remove from watchlist" aria-pressed className="h-11 w-11 shrink-0 rounded-lg text-primary" onClick={() => toggleWatch(c)}><Star className="fill-primary/20" /></Button>
+          <Button variant="ghost" size="icon" aria-label={`Remove ${contractName(c)} from watchlist`} title="Remove from watchlist" aria-pressed className="h-11 w-11 shrink-0 rounded-lg text-primary" onClick={() => void watchlist.toggle(c)}><Star className="fill-primary/20" /></Button>
         </div>)}
       </div> : <div className="flex flex-col items-center py-12 text-center"><span className="mb-4 grid h-14 w-14 place-items-center rounded-full bg-muted/60"><Star className="h-6 w-6 text-muted-foreground" /></span><h3 className="text-sm font-semibold text-foreground">No saved contracts yet</h3><Button variant="outline" className="mt-5 min-h-11 rounded-lg" onClick={() => setPane('explore')}>Explore contracts<ChevronRight /></Button></div>}
     </section>
@@ -628,7 +329,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
   if (desktop) return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-5 py-4">
       <h1 className="sr-only">F&amp;O</h1>
-      <MarketIndicesBar forceRegion="IN" />
+      <MarketIndices forceRegion="IN" />
       <div className="flex flex-wrap items-center gap-3"><div className="min-w-[280px] flex-1">{searchBar}</div><div className="w-full max-w-md">{segments}</div></div>
       {body}
     </div>
@@ -639,7 +340,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
       <div className="sticky top-0 z-30 flex-shrink-0 border-0 border-b border-border/10 glass-card-strong pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="px-4 pb-2 pt-1">
           {header}
-          <MarketIndicesBar forceRegion="IN" />
+          <MarketIndices forceRegion="IN" />
           {searchBar}
           <div className="mt-3 pb-0.5">{segments}</div>
         </div>

@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown, Download, Loader2, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import AnimatedNumber from '@/components/AnimatedNumber';
+import { ContractLogo, InstrumentLogo } from '@/components/fno/ContractLogo';
 import FnoLoadFailed from '@/components/fno/FnoLoadFailed';
 import { Button } from '@/components/ui/button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -46,7 +47,8 @@ function PositionRow({ position, view, quote, onExit, busy }: { position: FnoPos
   return (
     <article className="rounded-2xl border border-border/60 bg-card">
       <button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} className="flex w-full items-start justify-between gap-3 rounded-2xl px-4 pb-2 pt-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <span className="min-w-0">
+        {single ? <ContractLogo symbol={position.instrument} type={single.kind === 'future' ? 'FUT' : single.optionType ?? 'CE'} /> : <InstrumentLogo symbol={position.instrument} />}
+        <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-semibold">{positionName(position)}</span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
             {single ? <><span className={single.side === 'buy' ? 'text-gain' : 'text-loss'}>{single.side === 'buy' ? 'Bought' : 'Sold'}</span> {lotsText(single.lots)} · {fmtExpiry(position.expiry)}</> : <>{position.legs.length} legs · {position.instrument} · {fmtExpiry(position.expiry)}</>}

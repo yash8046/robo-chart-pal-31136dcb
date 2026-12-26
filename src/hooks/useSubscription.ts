@@ -114,6 +114,15 @@ const subscribeStore = (l: () => void) => {
 };
 const getStore = () => storeState;
 
+/** The plan for code that only needs it at the moment of a tap, so that it does not subscribe every star
+ *  button. Display and limits of the app only; the server checks for itself what costs money. */
+export function currentPlan(userId: string | null | undefined): PlanType {
+  if (!userId) return 'starter';
+  const known = storeState.userId === userId ? storeState.subscription : null;
+  const saved = known ?? readSaved(userId);
+  return saved ? withoutLapsedPlan(saved).plan : 'starter';
+}
+
 let inflight: Promise<void> | null = null;
 let inflightUserId: string | null = null;
 

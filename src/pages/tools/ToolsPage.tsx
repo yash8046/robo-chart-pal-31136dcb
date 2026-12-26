@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import {
   FlaskConical, Layers, BookOpen, SlidersHorizontal, Activity, ArrowUpRight,
-  CandlestickChart, BarChart3, History, Search, Grid3x3, Banknote, TrendingUp, Globe,
-  Clock, Type, Radio,
+  CandlestickChart, BarChart3, History, Grid3x3, Banknote, TrendingUp, Globe,
+  Clock, Type, Radio, ShoppingBasket,
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +20,7 @@ type Tool = { key: string; to: string; name: string; hint: string; icon: LucideI
 const analyze: Tool[] = [
   { key: 'fno-chain', to: '/fno?tab=chain&from=tools', name: 'Option Chain', hint: 'Live OI, PCR & strike analysis', icon: Layers, accent: 'cyan' },
   { key: 'fno-strategy', to: '/fno?tab=strategy&from=tools', name: 'Strategy Builder', hint: 'Multi-leg payoff practice', icon: BarChart3, accent: 'violet' },
+  { key: 'baskets', to: '/tools/baskets', name: 'Basket Orders', hint: 'Several orders in one swipe', icon: ShoppingBasket, accent: 'emerald' },
   { key: 'journal', to: '/tools/journal', name: 'Trade Journal', hint: 'Review trades, notes & patterns', icon: BookOpen, accent: 'teal' },
   { key: 'breadth', to: '/tools/breadth', name: 'Advance / Decline', hint: 'Index advance/decline with heatmaps', icon: Activity, accent: 'emerald' },
   { key: 'heatmap', to: '/tools/heatmap', name: 'Market Heatmap', hint: 'NSE / BSE · by sector', icon: Grid3x3, accent: 'orange' },
@@ -27,7 +28,6 @@ const analyze: Tool[] = [
 ];
 const trade: Tool[] = [
   { key: 'charts', to: '/charts', name: 'Charts', hint: 'Stocks · F&O · Crypto', icon: CandlestickChart, accent: 'sky' },
-  { key: 'fno-search', to: '/tools/fno-search', name: 'F&O Search', hint: 'Indices · Stocks · Commodity', icon: Search, accent: 'violet' },
   { key: 'fno-replay', to: '/fno?tab=replay&from=tools', name: 'Market Replay', hint: 'Practice past sessions', icon: History, accent: 'rose' },
   { key: 'custom-backtest', to: '/tools/custom-backtest', name: 'Custom Backtest', hint: 'Stocks · F&O · Crypto', icon: FlaskConical, accent: 'teal' },
   { key: 'preset-backtest', to: '/tools/preset-backtest', name: 'Preset Backtest', hint: 'Stocks · F&O · Crypto', icon: Layers, accent: 'cyan' },

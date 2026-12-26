@@ -38,7 +38,7 @@ function StockListRow({ stock, onClick }: { stock: StockGridItem; onClick: () =>
   const quoteKey = `stock:${stock.symbol}`;
   const live = Number.isFinite(stock.price) && stock.price > 0;
   const cached = live ? null : getLastQuote(quoteKey);
-  if (live) setLastQuote(quoteKey, { price: stock.price, change: stock.change, changeAmount: stock.changeAmount });
+  if (live) setLastQuote(quoteKey, { price: stock.price, change: stock.change, changeAmount: stock.changeAmount, currency: stock.currency === '$' ? 'USD' : 'INR' });
   const resolved: StockGridItem = cached
     ? { ...stock, price: cached.price, change: cached.change, changeAmount: cached.changeAmount }
     : stock;

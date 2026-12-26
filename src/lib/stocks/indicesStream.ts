@@ -124,7 +124,7 @@ export function openIndicesStream(opts: IndicesStreamOptions): IndicesStreamHand
   };
 }
 
-/** Where this symbol lives. Keep in sync with MarketIndices placeholders. */
+/** Where an index of the ticker (TICKER_INDICES in lib/tickerTape.ts) is listed. */
 export function exchangeForIndex(symbol: string): 'NSE' | 'BSE' {
   const u = symbol.toUpperCase();
   if (u === 'SENSEX' || u === 'BANKEX') return 'BSE';

@@ -1,5 +1,6 @@
 import type { YahooResponse } from '@/lib/yahooFinance';
-import { getNextTradingDay, isTradingDay, startOfDayUtcInZone, ymdLocal, type MarketRegion } from '@/lib/tradingCalendar';
+import { nextSessionClose } from '../../supabase/functions/_shared/market/orderLifetime';
+import { isStockSessionOpen, stockSession, type MarketRegion } from '@/lib/tradingCalendar';
 
 const INDIAN_INDICES = new Set(['^NSEI', '^BSESN', '^NSEBANK']);
 
@@ -34,27 +35,11 @@ export function isIndianYahooSymbol(yahooSymbol?: string) {
   return !!yahooSymbol && (yahooSymbol.endsWith('.NS') || yahooSymbol.endsWith('.BO') || INDIAN_INDICES.has(yahooSymbol));
 }
 
-/** Opening and closing time of the session on the exchange's calendar day at `ts`. */
-function sessionTimes(ts: number, market: MarketRegion) {
-  const [year, month, day] = ymdLocal(ts, market).split('-').map(Number);
-  const midnight = startOfDayUtcInZone(year, month - 1, day, market === 'IN' ? 'Asia/Kolkata' : 'America/New_York');
-  const [open, close] = market === 'IN' ? [9 * 60 + 15, 15 * 60 + 30] : [9 * 60 + 30, 16 * 60];
-  return { open: midnight + open * 60_000, close: midnight + close * 60_000 };
-}
+const marketOf = (yahooSymbol?: string, region?: 'IN' | 'US'): MarketRegion => (region === 'IN' || isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US');
 
-function isStockMarketOpenAt(timestamp: number, yahooSymbol?: string, region?: 'IN' | 'US') {
-  const isIN = region === 'IN' || isIndianYahooSymbol(yahooSymbol);
-  const zone = isIN ? 'Asia/Kolkata' : 'America/New_York';
-  const p = zonedParts(zone, timestamp);
-  if (p.weekday === 'Sat' || p.weekday === 'Sun') return false;
-  const minutes = p.hour * 60 + p.minute;
-  return isIN
-    ? minutes >= 9 * 60 + 15 && minutes <= 15 * 60 + 30
-    : minutes >= 9 * 60 + 30 && minutes <= 16 * 60;
-}
-
+/** Holidays, half days and special sessions such as Muhurat trading come from the shared calendar. */
 export function isStockMarketOpen(yahooSymbol?: string, region?: 'IN' | 'US') {
-  return isStockMarketOpenAt(Date.now(), yahooSymbol, region);
+  return isStockSessionOpen(Date.now(), marketOf(yahooSymbol, region));
 }
 
 /**
@@ -72,18 +57,15 @@ export function getMarketSession(yahooSymbol?: string, region?: 'IN' | 'US'): {
   nextClose: number;
 } {
   const now = Date.now();
-  const market: MarketRegion = region === 'IN' || isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US';
-  const isOpen = isStockMarketOpenAt(now, yahooSymbol, region) && isTradingDay(now, market);
-
-  const today = sessionTimes(now, market);
+  const market = marketOf(yahooSymbol, region);
+  const isOpen = isStockSessionOpen(now, market);
   // Today's session counts until it closes; after that, or on a closed day, the next one does.
-  const session = isTradingDay(now, market) && (isOpen || now < today.close)
-    ? today
-    : sessionTimes(getNextTradingDay(now + 86_400_000, market), market);
+  const today = stockSession(now, market);
+  const nextClose = isOpen && today ? today.close : nextSessionClose(now, market);
   return {
     isOpen,
-    nextOpen: isOpen ? now : session.open,
-    nextClose: Math.max(session.close, now + 60_000),
+    nextOpen: isOpen ? now : stockSession(nextClose, market)?.open ?? now,
+    nextClose: Math.max(nextClose, now + 60_000),
   };
 }
 

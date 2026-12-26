@@ -312,6 +312,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const errorMsg = qty > 0 ? (
     isGuestMode() && isServerOnlyOrder ? 'Sign in to place this order'
       : !tradingEnabled ? 'Paper trading is temporarily disabled'
+      : price <= 0 ? 'Getting the latest price…'
       : orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
       ? getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP)
       : orderType === 'bracket' && heldQty === 0 ? 'No shares to sell'
@@ -504,7 +505,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
               {orderType === 'bracket' ? 'Entry Price' : 'Market Price'}
             </span>
             <span className="font-mono text-lg font-bold text-foreground">
-              {formatINR(price)}
+              {price > 0 ? formatINR(price) : '…'}
             </span>
           </div>
 

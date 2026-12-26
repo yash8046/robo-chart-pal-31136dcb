@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Loader2, Minus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { InstrumentLogo } from '@/components/fno/ContractLogo';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -168,7 +169,7 @@ export default function FnoTradeSheet({ ticket, quote: underlying, onClose }: Pr
     <Sheet open={!!ticket} onOpenChange={open => { if (!open && !pending) onClose(); }}>
       <SheetContent side="bottom" overlayClassName="z-[195]" className="z-[200] mx-auto flex max-h-[90dvh] w-full max-w-lg flex-col gap-0 rounded-t-3xl border-x border-border/60 p-0">
         <SheetHeader className="shrink-0 px-5 pb-4 pr-14 pt-5 text-left">
-          <SheetTitle className="truncate text-lg leading-tight">{name}</SheetTitle>
+          <SheetTitle className="flex items-center gap-2 text-lg leading-tight">{underlying && <InstrumentLogo symbol={underlying.symbol} size="xs" />}<span className="truncate">{name}</span></SheetTitle>
           <SheetDescription className="tabular-nums">
             {ticket ? fmtExpiry(ticket.expiry) : ''} · {preview ? <>{preview.estimated && 'about '}<span className="font-medium text-foreground">{inr(preview.price)}</span></> : 'Loading price…'}
             {preview && preview.held !== 0 && <> · You hold <span className={preview.held > 0 ? 'text-gain' : 'text-loss'}>{lotsText(Math.abs(preview.held))} {preview.held > 0 ? 'bought' : 'sold'}</span></>}

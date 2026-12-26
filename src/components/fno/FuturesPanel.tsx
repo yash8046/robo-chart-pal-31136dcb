@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { InstrumentLogo } from '@/components/fno/ContractLogo';
 import { cn } from '@/lib/utils';
 import type { FutureQuote } from '../../../supabase/functions/_shared/options/chain';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
@@ -38,6 +39,7 @@ export default function FuturesPanel({ quote, board, source, sourceMessage, onTr
         return (
           <div key={f.expiry} className="glass-card rounded-2xl p-3">
             <button type="button" onClick={() => { const item = futureContract(quote.symbol, f); if (item) onInspect(item); }} className="flex w-full flex-wrap items-center gap-3 text-left active:scale-[0.99]" aria-label={`Open ${quote.symbol} ${fmtExpiry(f.expiry)} future quick actions`}>
+            <InstrumentLogo symbol={quote.symbol} />
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{quote.symbol} {fmtExpiry(f.expiry)} FUT</p>
               <p className="text-xs text-muted-foreground">

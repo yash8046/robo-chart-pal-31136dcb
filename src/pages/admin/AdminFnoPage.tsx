@@ -18,6 +18,7 @@ import { errorMessage, savedRows } from '@/lib/adminRequests';
 import { useAllFlags, type FeatureFlag } from '@/lib/featureFlags';
 import { cn } from '@/lib/utils';
 import { parseContractMonths } from '../../../supabase/functions/_shared/options/instruments';
+import type { Segment, SpecialSession } from '../../../supabase/functions/_shared/tradingCalendar';
 
 type Spec = Database['public']['Tables']['fno_instrument_specs']['Row'];
 type Holiday = Database['public']['Tables']['trading_holidays']['Row'];
@@ -49,6 +50,7 @@ export default function AdminFnoPage() {
       <Switches />
       <Instruments />
       <Holidays />
+      <SpecialSessions />
     </div>
   );
 }
@@ -222,6 +224,81 @@ function SpecEditor({ spec, onClose }: { spec: Spec; onClose: () => void }) {
         <DialogFooter className="gap-2"><Button variant="outline" size="sm" disabled={saving} onClick={onClose}>Cancel</Button><Button size="sm" disabled={!valid || saving} onClick={save}>{saving && <Loader2 className="h-4 w-4 animate-spin" />} Save</Button></DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const SEGMENTS: { label: string; segments: Segment[] }[] = [
+  { label: 'Shares and F&O (NSE, BSE)', segments: ['IN', 'FNO'] },
+  { label: 'Shares, F&O and commodities', segments: ['IN', 'FNO', 'MCX'] },
+  { label: 'Commodities (MCX)', segments: ['MCX'] },
+  { label: 'US shares', segments: ['US'] },
+];
+const SEGMENT_NAME: Record<Segment, string> = { IN: 'Shares', FNO: 'F&O', MCX: 'Commodities', US: 'US shares' };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the generated types are older than this table
+const specialTable = () => (supabase as any).from('special_sessions');
+
+/** Muhurat trading and other days with their own hours. App, orders and messages follow this list. */
+function SpecialSessions() {
+  const qc = useQueryClient();
+  const { confirm, dialog } = useConfirm();
+  const [form, setForm] = useState({ date: '', name: 'Muhurat trading', opens: '', closes: '', group: 0 });
+  const [busy, setBusy] = useState(false);
+  const today = indiaToday();
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['admin-special-sessions'],
+    queryFn: async () => {
+      const { data, error } = await specialTable().select('*').gte('session_date', indiaToday()).order('session_date');
+      if (error) throw error;
+      return data as SpecialSession[];
+    },
+  });
+  const change = async (done: string, action: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await action();
+      toast({ title: done });
+      for (const key of ['admin-special-sessions', 'fno-runtime-config', 'trading-holidays']) void qc.invalidateQueries({ queryKey: [key] });
+      return true;
+    } catch (e) { failed('Special session not changed', e); return false; } finally { setBusy(false); }
+  };
+  const add = async () => {
+    const ok = await change('Special session added', async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      const rows = SEGMENTS[form.group].segments.map((segment) => ({ segment, session_date: form.date, opens: form.opens, closes: form.closes, name: form.name.trim(), updated_by: user?.id ?? null }));
+      await savedRows(specialTable().upsert(rows, { onConflict: 'segment,session_date' }).select('segment'));
+    });
+    if (ok) setForm((f) => ({ ...f, date: '', opens: '', closes: '' }));
+  };
+  const remove = async (s: SpecialSession) => {
+    if (await confirm({ title: `Remove ${s.name}?`, description: `${SEGMENT_NAME[s.segment]} then follow their usual hours on ${day(s.session_date)}.`, confirmLabel: 'Remove session', destructive: true }) === null) return;
+    await change('Special session removed', () => savedRows(specialTable().delete().eq('segment', s.segment).eq('session_date', s.session_date).select('segment')));
+  };
+  const valid = form.date >= today && form.name.trim() && form.opens && form.closes && form.opens < form.closes;
+  return (
+    <Card className="border-border/50 bg-muted/30 p-4">
+      <h2 className="font-semibold">Special sessions</h2>
+      <p className="mb-3 mt-1 text-xs text-muted-foreground">For Muhurat trading, half days and other days with their own hours, in the local time of the exchange. The market then counts as open, on a holiday or weekend too, and users with market messages hear about it an hour before, at the start and at the end.</p>
+      <form className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[150px_minmax(0,1fr)_110px_110px_220px_auto]" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+        <Input type="date" min={today} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} aria-label="Date of the session" />
+        <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Name, such as Muhurat trading" maxLength={60} aria-label="Name of the session" />
+        <Input type="time" value={form.opens} onChange={(e) => setForm({ ...form, opens: e.target.value })} aria-label="Opens at" />
+        <Input type="time" value={form.closes} onChange={(e) => setForm({ ...form, closes: e.target.value })} aria-label="Closes at" />
+        <select value={form.group} onChange={(e) => setForm({ ...form, group: Number(e.target.value) })} className="h-10 rounded-md border border-border bg-background px-2 text-sm" aria-label="Markets">{SEGMENTS.map((g, i) => <option key={g.label} value={i}>{g.label}</option>)}</select>
+        <Button type="submit" disabled={!valid || busy}>Add</Button>
+      </form>
+      {!!form.opens && !!form.closes && form.opens >= form.closes && <p className="mt-2 text-xs text-warning">The session has to end after it starts, on the same day.</p>}
+      <div className="mt-3"><AdminError message={error ? errorMessage(error) : null} onRetry={() => void refetch()} /></div>
+      <ul className="divide-y divide-border/50 text-sm">
+        {data?.map((s) => (
+          <li key={`${s.segment}-${s.session_date}`} className="flex items-center justify-between gap-2 py-1.5">
+            <span className="min-w-0"><span className="font-medium">{s.name}</span><span className="block text-xs text-muted-foreground">{day(s.session_date)}, {s.opens.slice(0, 5)} to {s.closes.slice(0, 5)}, {SEGMENT_NAME[s.segment]}</span></span>
+            <Button variant="ghost" size="icon" disabled={busy} aria-label={`Remove ${s.name} for ${SEGMENT_NAME[s.segment]} on ${day(s.session_date)}`} onClick={() => remove(s)}><Trash2 className="h-4 w-4" /></Button>
+          </li>
+        ))}
+        {!error && !data?.length && <li className="py-4 text-center text-muted-foreground">{isLoading ? 'Loading…' : 'None entered. New York half days and commodity evenings of 2027 are built in.'}</li>}
+      </ul>
+      {dialog}
+    </Card>
   );
 }
 

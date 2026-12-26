@@ -24,14 +24,16 @@ describe('requested notification timing', () => {
 });
 
 describe('default notification structure', () => {
-  it('India 3/day, US 2/day, crypto 1/day', () => {
+  it('a new account hears when its markets open and close, and once a day about crypto', () => {
     const on = (m: keyof typeof DEFAULT_MARKET_SCHEDULE) => Object.entries(DEFAULT_MARKET_SCHEDULE[m]).filter(([, v]) => v).map(([k]) => k);
-    expect(on('IN')).toEqual(['open', 'midday', 'eod_summary']);
-    expect(on('US')).toEqual(['open', 'eod_summary']);
+    expect(on('IN')).toEqual(['open', 'close']);
+    expect(on('FNO')).toEqual(['open', 'close']);
+    expect(on('MCX')).toEqual([]);
+    expect(on('US')).toEqual(['open', 'close']);
     expect(on('CRYPTO')).toEqual(['eod_summary']);
   });
   it('picks markets from the account region', () => {
-    expect(defaultNotificationMarkets('INDIA')).toEqual(['IN', 'CRYPTO']);
+    expect(defaultNotificationMarkets('INDIA')).toEqual(['IN', 'FNO', 'CRYPTO']);
     expect(defaultNotificationMarkets('GLOBAL')).toEqual(['US', 'CRYPTO']);
   });
   it('shows the crypto 9 PM IST slot at the matching local time', () => {

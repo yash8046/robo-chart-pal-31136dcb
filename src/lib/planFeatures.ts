@@ -31,6 +31,12 @@ const FEATURES: { key: string; label: readonly [string | null, string | null, st
   { key: 'ai', label: fromPro('More detailed AI analysis') },
   // journal-review
   { key: 'journal', label: fromPro('AI review of your trading journal') },
+  // watchlistPolicy.ts
+  { key: 'watch', label: ['Watchlists with 5 symbols each', 'Watchlists with 50 symbols each', 'Up to 10 watchlists per market', 'Up to 10 watchlists per market'] },
+  // tickerTape.ts
+  { key: 'ticker', label: fromPro('Ticker tape with up to 12 symbols of your own') },
+  // fno/basketPolicy.ts
+  { key: 'baskets', label: fromPro('Saved baskets with up to 10 orders') },
   // replayCapabilities()
   { key: 'replay', label: fromPro('Replay speed up to 12×') },
   // adService

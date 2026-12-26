@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { applyReplayAction, rebuildReplayLedger, REPLAY_SPEEDS, REPLAY_TIMEFRAMES } from '../../../supabase/functions/_shared/replay/engine';
 import type { ReplayAction, ReplayDataset } from '../../../supabase/functions/_shared/replay/types';
 
-const actionSchema = z.object({ id: z.string().uuid(), index: z.number().int().nonnegative(), type: z.enum(['open', 'close']), contractId: z.string().min(1), side: z.enum(['buy', 'sell']).optional(), lots: z.number().int().min(1).max(100).optional(), positionId: z.string().uuid().optional(), match: z.boolean().optional() });
-const recordSchema = z.object({ v: z.literal(1), actions: z.array(actionSchema).max(500), cursor: z.number().int(), speed: z.number().refine(n => REPLAY_SPEEDS.includes(n)), timeframe: z.number().int(), contractId: z.string(), initialCash: z.number().finite().positive(), sessionId: z.string().uuid() });
-export interface LocalReplayRecord { v: 1; actions: ReplayAction[]; cursor: number; speed: number; timeframe: number; contractId: string; initialCash: number; sessionId: string }
+const actionSchema = z.object({ id: z.string().uuid(), index: z.number().int().nonnegative(), type: z.enum(['open', 'close', 'limit', 'cancel', 'protect']), contractId: z.string().min(1), price: z.number().positive().optional(), stop: z.number().positive().optional(), target: z.number().positive().optional(), side: z.enum(['buy', 'sell']).optional(), lots: z.number().int().min(1).max(100).optional(), positionId: z.string().uuid().optional(), match: z.boolean().optional() });
+const recordSchema = z.object({ v: z.literal(1), actions: z.array(actionSchema).max(500), cursor: z.number().int(), speed: z.number().refine(n => REPLAY_SPEEDS.includes(n)), timeframe: z.number().int(), contractId: z.string(), initialCash: z.number().finite().positive(), sessionId: z.string().uuid(), note: z.string().max(2000).optional() });
+export interface LocalReplayRecord { v: 1; actions: ReplayAction[]; cursor: number; speed: number; timeframe: number; contractId: string; initialCash: number; sessionId: string; /** The user's own words about this day. */ note?: string }
 export const replayStorageKey = (uid: string, datasetId: string) => `algoinsight:replay:v1:${uid}:${datasetId}`;
 export const clampReplayCursor = (cursor: number, count: number) => Number.isFinite(cursor) ? Math.max(0, Math.min(Math.trunc(cursor), Math.max(0, count - 1))) : 0;
 

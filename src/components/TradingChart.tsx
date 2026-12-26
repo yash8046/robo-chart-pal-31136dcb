@@ -9,7 +9,7 @@ import { createChart, IChartApi, HistogramSeries, createSeriesMarkers } from 'li
 import { addPriceSeries, applyPriceData, removePriceSeries, disposePriceSeries, isScalarChartType, type ChartType } from '@/lib/chartTypes';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { syncIndicators } from '@/lib/chartIndicatorRenderer';
+import { syncIndicators, type IndicatorSeriesMap, withLiveCandles } from '@/lib/chartIndicatorRenderer';
 import ChartDrawingTools, { categories as toolCategories } from '@/components/ChartDrawingTools';
 import ChartOverlay from '@/components/ChartOverlay';
 import PriceAlertPanel from '@/components/PriceAlertPanel';
@@ -109,6 +109,8 @@ export default function TradingChart({
     return p;
   }, [sourceCcy, activeCcy, fxRate]);
   const displaySymbol = activeCcy === 'USD' ? '$' : '₹';
+  // On the price series and not chart-wide (`localization`): there it also turned an RSI of 61 into ₹61.
+  const priceFormat = { type: 'custom' as const, minMove: 0.01, formatter: (p: number) => displaySymbol + p.toFixed(2) };
   const updatePrice = store.updatePrice;
   const setSelectedTimeframe = onTimeframeChange ?? store.setSelectedTimeframe;
   const [loading, setLoading] = useState(false);
@@ -144,7 +146,7 @@ export default function TradingChart({
   const candleDataRef = useRef<any[]>([]);
   const volumeDataRef = useRef<any[]>([]);
   const rawCandlesRef = useRef<any[]>([]);
-  const indicatorSeriesRef = useRef<Map<string, any[]>>(new Map());
+  const indicatorSeriesRef = useRef<IndicatorSeriesMap>(new Map());
   // Parent wrapper of the chart canvas — we toggle data-interacting on it
   // during pan/zoom so floating overlays drop their backdrop-blur/shadows.
   const chartScopeRef = useRef<HTMLDivElement>(null);
@@ -270,7 +272,7 @@ export default function TradingChart({
 
   const {
     drawingMode, setDrawingMode: rawSetDrawingMode, drawingModeRef,
-    drawings, addDrawing, removeDrawing, updateDrawing, commitDragUndo, clearAllDrawings, finishDrawing,
+    drawings, addDrawing, removeDrawing, updateDrawing, updateAllDrawings, clearAllDrawings, finishDrawing,
     undo, redo, canUndo, canRedo,
   } = useChartDrawings(selectedSymbol);
 
@@ -280,7 +282,7 @@ export default function TradingChart({
     rawSetDrawingMode(mode);
   }, [rawSetDrawingMode, trackFeatureUse]);
 
-  const { indicators, favorites, recent, addIndicator, toggleIndicator, removeIndicator, updateIndicatorParams, toggleFavorite, replaceAll } = useChartIndicators();
+  const { indicators, favorites, recent, addIndicator, toggleIndicator, removeIndicator, updateIndicatorParams, toggleFavorite, replaceAll } = useChartIndicators('stocks');
   const priceAlerts = usePriceAlerts({ kind: 'stock', symbol: selectedSymbol, rate: convertForDisplay(1), currency: activeCcy });
   const checkAlerts = priceAlerts.check;
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
@@ -580,10 +582,10 @@ export default function TradingChart({
         ...look,
         layout: { ...look.layout, fontFamily: '"Inter", -apple-system, "SF Pro Display", system-ui, sans-serif' },
         timeScale: { ...look.timeScale, timeVisible: true, rightOffset: 10 },
-        localization: { ...look.localization, priceFormatter: (p: number) => displaySymbol + p.toFixed(2) },
       } as any);
 
       const candleSeries = addPriceSeries(chart, chartType);
+      candleSeries.applyOptions({ priceFormat });
       activePriceRef.current = { chart, series: candleSeries, type: chartType };
 
       const volumeSeries = chart.addSeries(HistogramSeries, {
@@ -773,6 +775,9 @@ export default function TradingChart({
       try { removePriceSeries(chartApi, active.series); } catch {}
     }
     const next = addPriceSeries(chartApi, chartType);
+    // The lowest series names the numbers on the price axis; an indicator added earlier would do it otherwise.
+    next.applyOptions({ priceFormat });
+    next.setSeriesOrder(0);
     activePriceRef.current = { chart: chartApi, series: next, type: chartType };
     if (candleDataRef.current.length) {
       try { applyPriceData(next, candleDataRef.current, chartType); } catch {}
@@ -804,8 +809,8 @@ export default function TradingChart({
     const bars = replay.enabled
       ? rawCandlesRef.current.slice(0, Math.max(1, replay.index + 1))
       : rawCandlesRef.current;
-    syncIndicators(chartApi, indicators, bars, indicatorSeriesRef.current);
-  }, [indicators, chartApi, replay.enabled, replay.index, totalBars]);
+    syncIndicators(chartApi, indicators, replay.enabled ? bars : withLiveCandles(bars, candleDataRef.current), indicatorSeriesRef.current);
+  }, [indicators, chartApi, replay.enabled, replay.index, totalBars, dataVersion, liveTickVersion]);
 
   // Smart drawings sync — diff-based, also respects bar-replay slicing.
   useEffect(() => {
@@ -1034,7 +1039,6 @@ export default function TradingChart({
               onAddDrawing={addDrawing}
               onRemoveDrawing={removeDrawing}
               onUpdateDrawing={updateDrawing}
-              onCommitDragUndo={commitDragUndo}
               onFinishDrawing={finishDrawing}
               magnetMode={magnetMode}
               candleData={candleDataRef.current}
@@ -1054,6 +1058,7 @@ export default function TradingChart({
         setDrawingMode={setDrawingMode}
         drawings={drawings}
         onClearAll={clearAllDrawings}
+        onUpdateAllDrawings={updateAllDrawings}
         onUndo={undo}
         onRedo={redo}
         canUndo={canUndo}
@@ -1337,7 +1342,6 @@ export default function TradingChart({
                 onAddDrawing={addDrawing}
                 onRemoveDrawing={removeDrawing}
                 onUpdateDrawing={updateDrawing}
-                onCommitDragUndo={commitDragUndo}
                 onFinishDrawing={finishDrawing}
                 magnetMode={magnetMode}
                 candleData={candleDataRef.current}

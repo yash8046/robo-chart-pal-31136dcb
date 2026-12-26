@@ -13,7 +13,7 @@ const FUNCTION_LIMITS: Record<string, number> = {
   'market-data': 10_000, 'fno-live': 12_000, 'yahoo-finance': 15_000, 'yahoo-finance-fundamentals': 15_000,
   'market-movers': 12_000, 'fno-margin': 10_000, 'fno-span-margin': 10_000,
   'fno-replay': 25_000, 'seed-logo': 15_000, 'version-check': 8_000, 'user-cadence-policy': 10_000,
-  'get-pricing': 12_000, 'detect-country': 8_000, 'tools-fno-search': 12_000, 'tools-heatmap': 25_000,
+  'get-pricing': 12_000, 'detect-country': 8_000, 'tools-heatmap': 25_000,
   'tools-breadth': 25_000, 'tools-dii-fii': 25_000,
 };
 /** Paths of the proxy that lead to the functions above. */

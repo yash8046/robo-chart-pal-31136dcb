@@ -72,7 +72,7 @@ const ToolsPage = lazyWithRetry(() => import("./pages/tools/ToolsPage.tsx"));
 const JournalPage = lazyWithRetry(() => import("./pages/tools/JournalPage.tsx"));
 const MarginPage = lazyWithRetry(() => import("./pages/tools/MarginPage.tsx"));
 const BreadthPage = lazyWithRetry(() => import("./pages/tools/BreadthPage.tsx"));
-const FnoSearchPage = lazyWithRetry(() => import("./pages/tools/FnoSearchPage.tsx"));
+const BasketsPage = lazyWithRetry(() => import("./pages/tools/BasketsPage.tsx"));
 const DiiFiiPage = lazyWithRetry(() => import("./pages/tools/DiiFiiPage.tsx"));
 const HeatmapPage = lazyWithRetry(() => import("./pages/tools/HeatmapPage.tsx"));
 const MarketTimingsPage = lazyWithRetry(() => import("./pages/tools/MarketTimingsPage.tsx"));
@@ -208,6 +208,8 @@ function preloadAllRouteChunks() {
       batch.forEach((fn) => { fn().catch(() => {}); });
       i += 3;
       if (i < factories.length) step();
+      // Names and tickers of all listed stocks, once a day: a stock page then opens without asking who it is.
+      else import("@/lib/symbolDirectory").then(m => m.getSymbolDirectory()).catch(() => {});
     });
   };
   step();
@@ -550,7 +552,8 @@ const App = () => {
               <Route path="/tools/journal" element={<ProtectedRoute><JournalPage /></ProtectedRoute>} />
               <Route path="/tools/margin" element={<ProtectedRoute><MarginPage /></ProtectedRoute>} />
               <Route path="/tools/breadth" element={<ProtectedRoute><BreadthPage /></ProtectedRoute>} />
-              <Route path="/tools/fno-search" element={<ProtectedRoute><FnoSearchPage /></ProtectedRoute>} />
+              <Route path="/tools/fno-search" element={<Navigate to="/fno" replace />} />
+              <Route path="/tools/baskets" element={<ProtectedRoute><BasketsPage /></ProtectedRoute>} />
               <Route path="/tools/dii-fii" element={<ProtectedRoute><DiiFiiPage /></ProtectedRoute>} />
               <Route path="/tools/heatmap" element={<ProtectedRoute><HeatmapPage /></ProtectedRoute>} />
               <Route path="/tools/market-timings" element={<ProtectedRoute><MarketTimingsPage /></ProtectedRoute>} />

@@ -24,16 +24,8 @@ export function toggleFavouriteSymbol(symbol: string): string[] {
   return next;
 }
 
-const matches = (i: FnoInstrument, tokens: string[]) => { const hay = `${i.symbol} ${i.name}`.toLowerCase(); return tokens.every(t => hay.includes(t)); };
-
-/** Typing searches everything; the chips only narrow the list while the field is empty. */
-export function filterSymbols(all: readonly FnoInstrument[], { query, filter, favourites, recents }: { query: string; filter: SymbolFilter; favourites: string[]; recents: string[] }): readonly FnoInstrument[] {
-  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (tokens.length) {
-    const first = tokens.join('');
-    const rank = (i: FnoInstrument) => { const s = i.symbol.toLowerCase(); return s === first ? 0 : s.startsWith(tokens[0]) ? 1 : 2; };
-    return all.filter(i => matches(i, tokens)).sort((a, b) => rank(a) - rank(b));
-  }
+/** The instruments of one group, in the order of the group. Typing goes through the contract search. */
+export function listSymbols(all: readonly FnoInstrument[], { filter, favourites, recents }: { filter: SymbolFilter; favourites: string[]; recents: string[] }): readonly FnoInstrument[] {
   if (filter === 'favourites' || filter === 'recent') {
     const by = new Map(all.map(i => [i.symbol, i]));
     return (filter === 'recent' ? recents : favourites).flatMap(s => by.get(s) ?? []);

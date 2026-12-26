@@ -18,6 +18,7 @@ import { tradingLedger } from '@/lib/localDb/storeAdapter';
 import { moveToCloudLedger } from '@/lib/localDb/upgradeSync';
 import { ensureLocalBalance, listLocalPositions, listLocalTrades, placeLocalMarketBuy, placeLocalMarketSell } from '@/lib/localDb/deviceRepo';
 import { GUEST_USER_ID } from '@/lib/localDb/guestId';
+import { stockListSymbols } from '@/lib/stockWatchlist';
 import { firstTime } from '@/lib/notificationEcho';
 import { signed } from '@/lib/change';
 import { orderEndedCopy, orderFillCopy } from '../../supabase/functions/_shared/notificationCopy';
@@ -316,23 +317,14 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   loadUserWatchlist: async () => {
     try {
       const userId = await getUserId();
-      if (!userId) return;
+      // Signed in but the server is unreachable: keep the list that is shown.
+      if (!userId && !isGuestMode()) return;
 
-      // Get user's personal watchlist symbols ordered by sort_order
-      const { data: userItems, error: uwError } = await supabase
-        .from('user_watchlist')
-        .select('symbol, sort_order')
-        .eq('user_id', userId)
-        .order('sort_order', { ascending: true })
-        .order('added_at', { ascending: true });
-      if (uwError) throw uwError;
-
-      if (!userItems || userItems.length === 0) {
+      const symbols = await stockListSymbols(userId || null);
+      if (symbols.length === 0) {
         set({ watchlist: [], watchlistLoaded: true });
         return;
       }
-
-      const symbols = userItems.map(u => u.symbol);
 
       // Get stock details from master list
       const { data: stocks, error: sError } = await supabase
@@ -346,16 +338,20 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       const watchlist: WatchlistItem[] = symbols
         .map(s => stockMap.get(s))
         .filter(Boolean)
-        .map((d: any) => ({
-          symbol: d.symbol,
-          name: d.name,
-          price: 0,
-          change: 0,
-          changePercent: 0,
-          volume: '—',
-          type: d.stock_type as 'stock' | 'crypto',
-          yahooSymbol: d.yahoo_symbol,
-        }));
+        .map((d: any) => {
+          // A price that is on screen stays until the next one, so a tap on a star does not empty the list.
+          const shown = get().watchlist.find(w => w.symbol === d.symbol);
+          return {
+            symbol: d.symbol,
+            name: d.name,
+            price: shown?.price ?? 0,
+            change: shown?.change ?? 0,
+            changePercent: shown?.changePercent ?? 0,
+            volume: '—',
+            type: d.stock_type as 'stock' | 'crypto',
+            yahooSymbol: d.yahoo_symbol,
+          };
+        });
       set({ watchlist, watchlistLoaded: true });
     } catch (e) {
       console.error('Failed to load user watchlist:', e);

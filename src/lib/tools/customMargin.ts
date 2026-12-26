@@ -23,26 +23,28 @@ export const MARGIN_DEFAULTS: MarginSettings = {
 
 export interface MarginField {
   key: MarginKey; label: string; hint: string; min: number; max: number; unit: '×' | '%' | '₹';
+  /** One step of the slider. Fields without it are only typed. */
+  step?: number;
   /** The stored value is this many times smaller than the shown one. */
   scale?: number; optional?: boolean;
 }
 
-const leverage = (key: MarginKey, hint: string): MarginField => ({ key, label: 'Leverage', hint, min: 1, max: 10, unit: '×' });
-const interest = (key: MarginKey, hint: string): MarginField => ({ key, label: 'Interest a year', hint, min: 0, max: 36, unit: '%' });
+const leverage = (key: MarginKey, hint: string): MarginField => ({ key, label: 'Leverage', hint, min: 1, max: 10, step: 0.5, unit: '×' });
+const interest = (key: MarginKey, hint: string): MarginField => ({ key, label: 'Interest a year', hint, min: 0, max: 36, step: 0.5, unit: '%' });
 
 export const MARGIN_FIELDS: Record<MarginMarket, MarginField[]> = {
   IN: [
-    leverage('stock_leverage', 'For delivery orders. 1× means you pay the full price. Intraday always uses 5×.'),
-    interest('stock_interest_pct', 'Charged on the borrowed part for each day you hold.'),
-    { key: 'pledge_charge', label: 'Pledge charge', hint: 'Once per buy order that uses leverage.', min: 0, max: 1000, unit: '₹' },
-    { key: 'unpledge_charge', label: 'Unpledge charge', hint: 'Once when you sell those shares.', min: 0, max: 1000, unit: '₹' },
+    leverage('stock_leverage', 'For delivery orders. Intraday always uses 5×.'),
+    interest('stock_interest_pct', 'On the borrowed part, for each day you hold.'),
+    { key: 'pledge_charge', label: 'Pledge charge', hint: 'Once per buy order on leverage.', min: 0, max: 1000, unit: '₹' },
+    { key: 'unpledge_charge', label: 'Unpledge charge', hint: 'Once when you sell them.', min: 0, max: 1000, unit: '₹' },
   ],
   US: [
     leverage('us_stock_leverage', 'For orders you keep overnight. US brokers usually allow 2×. Intraday always uses 5×.'),
-    interest('us_stock_interest_pct', 'Charged on the borrowed part for each day you hold.'),
+    interest('us_stock_interest_pct', 'On the borrowed part, for each day you hold.'),
   ],
-  fno: [{ key: 'fno_margin_pct', label: 'Margin', hint: 'Part of the contract value that is blocked when you sell options or trade futures. Leave it empty to use the margin of the app.', min: 5, max: 100, unit: '%', scale: 100, optional: true }],
-  crypto: [leverage('crypto_leverage', '1× means you pay the full price.')],
+  fno: [{ key: 'fno_margin_pct', label: 'Margin', hint: 'Part of the contract value that is blocked when you sell options or trade futures.', min: 5, max: 100, step: 1, unit: '%', scale: 100, optional: true }],
+  crypto: [leverage('crypto_leverage', 'For buy orders. No interest is charged.')],
 };
 
 const round = (n: number, digits = 2) => Math.round(n * 10 ** digits) / 10 ** digits;

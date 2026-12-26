@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useLiveStockPrices } from '@/hooks/useLivePrice';
 import { useLiveCadence } from '@/hooks/useLiveCadence';
+import { useStockListSync } from '@/hooks/useWatchlist';
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (symbol?: string) => Boolean(symbol && (
@@ -11,6 +12,7 @@ const isIndianSymbol = (symbol?: string) => Boolean(symbol && (
 
 /** Stocks owns quote hydration independently of which tab is mounted. */
 export function useWatchlistQuotes() {
+  useStockListSync();
   const { watchlist, updatePrice, loadUserWatchlist, watchlistLoaded } = useTradingStore(useShallow(s => ({
     watchlist: s.watchlist, updatePrice: s.updatePrice,
     loadUserWatchlist: s.loadUserWatchlist, watchlistLoaded: s.watchlistLoaded,

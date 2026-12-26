@@ -11,7 +11,7 @@
 // All trading logic (chain / quote / account / margin / orders / replay) is
 // re-used from the existing hooks and components; this file is UI composition.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
@@ -20,9 +20,7 @@ import {
   LineChart as LineChartIcon,
   Loader2,
   Magnet as MagnetIcon,
-  Search as SearchIcon,
   Settings2,
-  X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -35,14 +33,17 @@ import { instrumentForExpiry } from '../../../../supabase/functions/_shared/opti
 import { positionMtm, priceLeg } from '../../../../supabase/functions/_shared/options/ledger';
 import { toast } from 'sonner';
 import type { ChartPositionLine, LimitOrderLine } from './FnoTerminalChart';
-import { absChange, contractKey, futureContract as futureContractHelper, isWatched, toggleWatch, type FnoContractItem } from '@/lib/fno/explore';
+import { absChange, contractKey, futureContract as futureContractHelper, type FnoContractItem } from '@/lib/fno/explore';
+import { useWatchlist } from '@/hooks/useWatchlist';
 import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
 import { useFnoBatchTicks } from '@/lib/fno/batchStream';
 import { changeAtLastTrade } from '@/lib/fno/terminalFormat';
 import { useCadencePolicy } from '@/lib/useCadencePolicy';
 import { useSubscription } from '@/hooks/useSubscription';
+import { InstrumentLogo } from '../ContractLogo';
 import FnoPositions from '../FnoPositions';
 import FnoTradeSheet, { type FnoTicket } from '../FnoTradeSheet';
+import FnoSearchSheet from '../FnoSearchSheet';
 import FnoTerminalChart, { type FnoChartSource, type LatestBarSummary } from './FnoTerminalChart';
 import FnoTerminalOverlay, { FnoTerminalChartToolbar } from './FnoTerminalOverlay';
 import FnoChartAiInsight from './FnoChartAiInsight';
@@ -189,7 +190,6 @@ export default function FnoTerminalLayout({
   const [kind, setKind] = useState<TerminalKind>(initialKind);
   const [timeframe, setTimeframe] = useState<TimeframeMinutes>(5);
   const [instSheet, setInstSheet] = useState(false);
-  const [instSearch, setInstSearch] = useState('');
   const [expirySheet, setExpirySheet] = useState(false);
   const [strikeSheet, setStrikeSheet] = useState(false);
   const [positionsSheet, setPositionsSheet] = useState(false);
@@ -221,7 +221,7 @@ export default function FnoTerminalLayout({
     updateIndicatorParams,
     toggleFavorite: toggleIndicatorFavorite,
     replaceAll: replaceIndicators,
-  } = useChartIndicators();
+  } = useChartIndicators('fno');
   const { templates, save: templateSave, remove: templateRemove } = useIndicatorTemplates();
   const saveTemplate = (name: string) => templateSave(name, activeIndicators);
   const applyTemplate = (id: string) => {
@@ -235,7 +235,7 @@ export default function FnoTerminalLayout({
   // between monthly expiries of the same underlying.
   const {
     drawingMode, setDrawingMode, drawingModeRef,
-    drawings, addDrawing, removeDrawing, updateDrawing, commitDragUndo, clearAllDrawings, finishDrawing,
+    drawings, addDrawing, removeDrawing, updateDrawing, clearAllDrawings, finishDrawing,
     undo, redo, canUndo, canRedo,
   } = useChartDrawings(`fno:${symbol}`);
   const [magnetMode, setMagnetMode] = useState(false);
@@ -322,6 +322,16 @@ export default function FnoTerminalLayout({
   const futuresExpiry = futuresContract?.expiry;
 
   const [ticketSide, setTicketSide] = useState<'CE' | 'PE'>(initialSide);
+  // A contract opened from the search while the chart is on screen: the address changes, the chart stays.
+  const opened = useRef(`${initialKind}:${initialStrike}:${initialSide}`);
+  useEffect(() => {
+    const now = `${initialKind}:${initialStrike}:${initialSide}`;
+    if (opened.current === now) return;
+    opened.current = now;
+    setKind(initialKind);
+    setTicketSide(initialSide);
+    setStrike(initialStrike);
+  }, [initialKind, initialStrike, initialSide]);
   const ticket: TicketPayload | null = useMemo(() => {
     if (kind === 'futures') {
       const fexp = futuresExpiry ?? expiry;
@@ -476,8 +486,8 @@ export default function FnoTerminalLayout({
     const type = ticket.optionType ?? 'CE';
     return { key: contractKey(symbol, type, ticket.expiry, ticket.strike), symbol, type, strike: ticket.strike, expiry: ticket.expiry, ltp: contractLtp, changePct: contractChangePct };
   }, [ticket, contractLtp, contractChangePct, futuresContract, symbol]);
-  const [, bumpWatch] = useState(0);
-  const inWatchlist = !!watchItem && isWatched(watchItem.key);
+  const watchlist = useWatchlist('fno');
+  const inWatchlist = !!watchItem && watchlist.has(watchItem.key);
 
   const symbolLabel =
     ticket?.kind === 'future'
@@ -545,8 +555,6 @@ export default function FnoTerminalLayout({
   // classes pick up the darker trading theme locally.
   const rootStyle: React.CSSProperties = {
     ...SCOPED_PALETTE,
-    // Replay keeps the app's bottom nav; the live terminal hides it.
-    paddingBottom: isMobile && mode === 'replay' ? 'calc(var(--app-safe-area-inset-bottom) + 72px)' : undefined,
   };
 
   const chartCommon = {
@@ -560,6 +568,7 @@ export default function FnoTerminalLayout({
   const partBtn = 'min-h-9 shrink-0 underline decoration-foreground/60 underline-offset-4 active:text-primary';
   const hubTitle = (
     <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[13px] font-semibold scrollbar-none">
+      <InstrumentLogo symbol={symbol} size="xs" />
       <button type="button" className={partBtn} onClick={() => setInstSheet(true)} aria-label={`Change symbol (currently ${symbol})`}>{symbol}</button>
       <button type="button" className={partBtn} onClick={() => setExpirySheet(true)} aria-label="Change expiry">{ticket ? fmtExpiry(ticket.expiry) : 'Expiry'}</button>
       {kind === 'options' && (
@@ -625,16 +634,12 @@ export default function FnoTerminalLayout({
         >
           <ChevronDown className="h-3.5 w-3.5" />
         </button>
+        {/* AI Insight stands directly to the right of the time selection. With only futures open it uses
+            their expiry, because there is none for options then. */}
+        {mode === 'live' && (expiry || futuresExpiry) && (
+          <FnoChartAiInsight symbol={symbol} expiry={(kind === 'futures' ? (futuresExpiry ?? expiry) : expiry)!} />
+        )}
         <div className="ml-auto flex items-center gap-0.5 pr-1.5">
-          {/* AI Insight — opens the chain-structure bias + observations
-              inline. Credit-gated like the Explore sheet. Falls back to
-              the futures expiry when a futures-only view is open (the
-              options `expiry` prop is empty in that case, which used to
-              hide the pill entirely — visible in the user's NIFTY 29 Dec
-              FUT screenshot). */}
-          {mode === 'live' && (expiry || futuresExpiry) && (
-            <FnoChartAiInsight symbol={symbol} expiry={(kind === 'futures' ? (futuresExpiry ?? expiry) : expiry)!} />
-          )}
           {/* Layout picker — always visible so the user can switch kind
               (futures <-> options) and chart layout from the toolbar.
               Earlier we gated it on `kind === 'options' && strike != null`
@@ -739,7 +744,6 @@ export default function FnoTerminalLayout({
                   onFinishDrawing={finishDrawing}
                   onRemoveDrawing={removeDrawing}
                   onUpdateDrawing={updateDrawing}
-                  onCommitDragUndo={commitDragUndo}
                   magnetMode={magnetMode}
                   {...chartCommon}
                   {...(kind === 'futures' ? tradeOverlay : {})}
@@ -795,7 +799,6 @@ export default function FnoTerminalLayout({
                   onFinishDrawing={finishDrawing}
                   onRemoveDrawing={removeDrawing}
                   onUpdateDrawing={updateDrawing}
-                  onCommitDragUndo={commitDragUndo}
                   magnetMode={magnetMode}
                   onLatestBar={setOptionBar}
                   {...chartCommon}
@@ -838,7 +841,6 @@ export default function FnoTerminalLayout({
                   onFinishDrawing={finishDrawing}
                   onRemoveDrawing={removeDrawing}
                   onUpdateDrawing={updateDrawing}
-                  onCommitDragUndo={commitDragUndo}
                   magnetMode={magnetMode}
                   {...chartCommon}
                 />
@@ -873,7 +875,7 @@ export default function FnoTerminalLayout({
         mode={mode}
         onModeChange={onModeChange}
         inWatchlist={inWatchlist}
-        onToggleWatchlist={watchItem ? () => { toggleWatch(watchItem); bumpWatch(x => x + 1); } : undefined}
+        onToggleWatchlist={watchItem ? () => void watchlist.toggle(watchItem) : undefined}
       />}
 
     </>
@@ -938,6 +940,7 @@ export default function FnoTerminalLayout({
               aria-label={`Change instrument (currently ${symbol})`}
               className="flex min-h-10 min-w-0 items-center gap-2 rounded-2xl border border-white/5 bg-card/60 px-3.5 text-left shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] transition-colors active:bg-card/80"
             >
+              <InstrumentLogo symbol={symbol} size="xs" />
               <span className="min-w-0 truncate text-[13.5px] font-semibold tracking-tight">
                 {kind === 'futures'
                   ? `${symbol} ${fmtExpiry(futuresExpiry ?? expiry)} FUT`
@@ -985,201 +988,7 @@ export default function FnoTerminalLayout({
         </div>
       )}
 
-      {/* Instrument picker */}
-      <Sheet open={instSheet} onOpenChange={o => { setInstSheet(o); if (!o) setInstSearch(''); }}>
-        <SheetContent side="bottom" className="z-[200] max-h-[85dvh] rounded-t-2xl border-t border-border/60 px-0">
-          <SheetHeader className="px-5 pb-2"><SheetTitle>{pickerLabel ?? 'Search instruments'}</SheetTitle></SheetHeader>
-          <div className="px-4 pb-2">
-            <label className="flex min-h-11 items-center gap-2 rounded-md border border-border/60 bg-card px-3">
-              <SearchIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="NIFTY · GOLD · ZINC · SILVERMINI …"
-                value={instSearch}
-                onChange={e => setInstSearch(e.target.value)}
-                className="w-full bg-transparent py-2 text-sm outline-none"
-                autoFocus
-                aria-label="Search instruments"
-              />
-              {instSearch && (
-                <button
-                  type="button"
-                  onClick={() => setInstSearch('')}
-                  className="rounded-full p-0.5 text-muted-foreground active:bg-muted/40"
-                  aria-label="Clear search"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </label>
-          </div>
-          <div className="max-h-[65dvh] overflow-y-auto px-3 pb-6">
-            {(() => {
-              // Search the UNFILTERED list so NIFTY / BANKNIFTY / SENSEX
-              // show up on the commodity page and MCX commodities show
-              // up on the index page. Token-split the query so multi-word
-              // searches like "nifty 50" or "nifty bank" still hit.
-              const pool = searchInstruments ?? instruments;
-              const raw = instSearch.trim().toLowerCase();
-              const tokens = raw.split(/\s+/).filter(Boolean);
-
-              // Contract shorthand matcher. Produces up to TWO result cards
-              // so the user can pick either side with one tap:
-              //   "<SYMBOL> <STRIKE> <CE|PE>" / "<SYMBOL> <STRIKE>CE"
-              //     → single card for that explicit side.
-              //   "<SYMBOL> <STRIKE>" (no side)
-              //     → two cards (CE + PE) for the same strike, so MCX
-              //       and NSE searches surface both legs at once —
-              //       matches the user's "search both CE and PE with
-              //       strike prices" ask.
-              const contractMatches = (() => {
-                if (tokens.length < 2) return [] as Array<{ inst: typeof pool[number]; strike: number; side: 'CE' | 'PE' }>;
-                const sideFromTok = (t: string | undefined): 'CE' | 'PE' | null => {
-                  if (!t) return null;
-                  if (t === 'ce' || t === 'call' || t === 'c') return 'CE';
-                  if (t === 'pe' || t === 'put' || t === 'p') return 'PE';
-                  return null;
-                };
-                const sideFromSuffix = (t: string): { strike: number; side: 'CE' | 'PE' } | null => {
-                  const m = /^(\d{2,6})(ce|pe|c|p|call|put)$/.exec(t);
-                  if (!m) return null;
-                  const n = Number(m[1]);
-                  const s = sideFromTok(m[2]);
-                  return s ? { strike: n, side: s } : null;
-                };
-                const last = tokens[tokens.length - 1];
-                const prev = tokens[tokens.length - 2];
-                let symbolTokens: string[];
-                let strike: number;
-                let sides: Array<'CE' | 'PE'>;
-                const suffix = sideFromSuffix(last);
-                if (suffix) {
-                  symbolTokens = tokens.slice(0, -1);
-                  strike = suffix.strike;
-                  sides = [suffix.side];
-                } else {
-                  const sideTok = sideFromTok(last);
-                  if (sideTok) {
-                    const parsedStrike = /^\d{2,6}$/.test(prev) ? Number(prev) : null;
-                    if (parsedStrike == null) return [];
-                    symbolTokens = tokens.slice(0, -2);
-                    strike = parsedStrike;
-                    sides = [sideTok];
-                  } else {
-                    // No side token: last must itself be a strike → show
-                    // both CE and PE for it.
-                    const parsedStrike = /^\d{2,6}$/.test(last) ? Number(last) : null;
-                    if (parsedStrike == null) return [];
-                    symbolTokens = tokens.slice(0, -1);
-                    strike = parsedStrike;
-                    sides = ['CE', 'PE'];
-                  }
-                }
-                if (!symbolTokens.length) return [];
-                const match = pool.find(i => {
-                  const hay = `${i.symbol} ${i.name}`.toLowerCase();
-                  return symbolTokens.every(t => hay.includes(t));
-                }) ?? pool.find(i => i.symbol.toLowerCase() === symbolTokens[0]);
-                if (!match) return [];
-                const step = match.strikeStep || 50;
-                const snapped = Math.round(strike / step) * step;
-                return sides.map(side => ({ inst: match, strike: snapped, side }));
-              })();
-
-              const filtered = tokens.length === 0
-                ? pool
-                : pool.filter(i => {
-                    const hay = `${i.symbol} ${i.name}`.toLowerCase();
-                    return tokens.every(t => hay.includes(t));
-                  });
-
-              const results = [];
-              for (const cm of contractMatches) {
-                const { inst: ci, strike: cs, side: cside } = cm;
-                results.push(
-                  <button
-                    key={`__ctr_${ci.symbol}_${cs}_${cside}`}
-                    type="button"
-                    onClick={() => {
-                      // Land on the chain view with the contract pre-picked.
-                      const sp = new URLSearchParams();
-                      sp.set('symbol', ci.symbol);
-                      sp.set('tab', 'chain');
-                      sp.set('kind', 'options');
-                      sp.set('strike', String(cs));
-                      sp.set('side', cside);
-                      const base = ci.exchange === 'MCX' ? '/mcx' : '/fno';
-                      navigate(`${base}?${sp.toString()}`);
-                      setInstSheet(false);
-                      setInstSearch('');
-                    }}
-                    className="mb-2 flex w-full items-center justify-between gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-3 text-left"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-foreground">
-                        {ci.symbol} <span className="font-mono">{cs}</span> {cside}
-                      </p>
-                      <p className="truncate text-[11px] text-muted-foreground">
-                        Open {ci.name} chain at {cside === 'CE' ? 'Call' : 'Put'} ₹{cs.toLocaleString('en-IN')}
-                      </p>
-                    </div>
-                    <span className={cn('shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold', cside === 'CE' ? 'bg-gain/15 text-gain' : 'bg-loss/15 text-loss')}>{cside}</span>
-                  </button>
-                );
-              }
-              if (!filtered.length && !contractMatches.length) {
-                return (
-                  <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-                    No match for "{instSearch}". Try NIFTY, BANKNIFTY, GOLD, SILVER, or <span className="font-mono">NIFTY 25700 CE</span>…
-                  </p>
-                );
-              }
-              // When the user picks a bare underlying (NIFTY, GOLD …)
-              // and the instrument shares the current symbol's quote,
-              // open the contract sheet for its nearest-expiry FUT so
-              // the user sees Buy/Sell/Depth/View Chart right away —
-              // matching the user's expectation from the Explore hub.
-              // If it's a cross-symbol pick we still have to navigate
-              // (we don't have the other symbol's quote loaded).
-              const pickFromSearch = (i: typeof filtered[number]) => {
-                setInstSheet(false);
-                setInstSearch('');
-                if (onInspect && quote && i.symbol === symbol && quote.futuresExpiries?.length) {
-                  const nearest = liveFutures.board?.[0] ?? null;
-                  if (nearest) {
-                    const contract = futureContractHelper(symbol, nearest);
-                    if (contract) { onInspect(contract); return; }
-                  }
-                }
-                onSymbolChange(i.symbol);
-              };
-              results.push(...filtered.map(i => {
-                const active = i.symbol === symbol;
-                return (
-                  <button
-                    key={i.symbol}
-                    type="button"
-                    onClick={() => pickFromSearch(i)}
-                    className={cn(
-                      'flex w-full items-center justify-between gap-3 rounded-md px-3 py-3 text-left',
-                      active ? 'bg-primary/10 text-primary' : 'hover:bg-card',
-                    )}
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold">{i.symbol}</p>
-                      <p className="truncate text-[11px] text-muted-foreground">{i.name}</p>
-                    </div>
-                    <span className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                      {i.kind === 'commodity' ? 'MCX' : i.kind === 'index' ? 'IDX' : 'EQ'}
-                    </span>
-                  </button>
-                );
-              }));
-              return results;
-            })()}
-          </div>
-        </SheetContent>
-      </Sheet>
+      <FnoSearchSheet open={instSheet} onOpenChange={setInstSheet} instruments={searchInstruments ?? instruments} symbol={symbol} onSymbol={onSymbolChange} onContract={contract => onInspect?.(contract)} />
 
       {/* Expiry + contract-kind picker */}
       <Sheet open={expirySheet} onOpenChange={setExpirySheet}>

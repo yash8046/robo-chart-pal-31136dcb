@@ -1,18 +1,15 @@
-// Quick Basket store (ZeroStake-style).
+// Legs of a basket: several orders that are checked together and sent with one swipe.
 //
-// Instead of opening an order ticket per leg, chain B/S buttons stage a leg
-// in this basket. The user opens the basket sheet, tweaks lots / validity /
-// order type per leg, and swipes to execute — the sheet submits one leg at a
-// time through the existing `fno-paper` open path.
-//
-// Device-local only (no server sync). Baskets don't survive a reload —
-// matches ZS which rebuilds them each session.
+// The quick basket of the option chain lives in this store until the app is closed. Baskets with a name
+// are in savedBaskets.ts. Both are edited and sent by BasketSheet, one leg after the other through the
+// normal order functions, so every fill is priced by the server.
 
 import { create } from 'zustand';
 import type { LegSpec, Side } from '../../../supabase/functions/_shared/options/strategy';
 import type { MarketInputs } from '../../../supabase/functions/_shared/options/chain';
-import { findInstrument, instrumentForExpiry } from '../../../supabase/functions/_shared/options/instruments';
-import { closableLots, requiredMargin, type FnoAccount } from '../../../supabase/functions/_shared/options/ledger';
+import { findInstrument, instrumentForExpiry, istDate, sessionCloseMs } from '../../../supabase/functions/_shared/options/instruments';
+import { closableLots, MAX_LOTS, requiredMargin, type FnoAccount } from '../../../supabase/functions/_shared/options/ledger';
+import { QUICK_LEGS } from './basketPolicy';
 
 export type BasketOrderType = 'market' | 'limit';
 export type BasketValidity = 'DAY' | 'IOC';
@@ -31,63 +28,68 @@ export interface BasketLeg extends LegSpec {
   snapPrice: number;
 }
 
+/** Shares in a basket. They are bought for delivery and sold from what is held. */
+export interface StockLeg { id: string; kind: 'stock'; symbol: string; yahooSymbol: string; name: string; side: Side; quantity: number; snapPrice: number }
+export type BasketItem = BasketLeg | StockLeg;
+export type NewLeg = Omit<BasketLeg, 'id'> | Omit<StockLeg, 'id'>;
+export const isStockLeg = (l: BasketItem): l is StockLeg => l.kind === 'stock';
+
 interface BasketState {
-  legs: BasketLeg[];
-  /** Max free-tier basket size. Matches ZS's free limit of 3. */
-  maxLegs: number;
-  addLeg: (leg: Omit<BasketLeg, 'id'>) => { ok: boolean; reason?: string };
-  removeLeg: (id: string) => void;
-  clear: () => void;
-  setLotsAll: (lots: number) => void;
-  updateLeg: (id: string, patch: Partial<BasketLeg>) => void;
+  legs: BasketItem[];
+  setLegs: (legs: BasketItem[]) => void;
+  addLeg: (leg: NewLeg, maxLegs?: number) => { ok: boolean; reason?: string };
 }
 
 const uid = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2));
 
-export const useFnoBasket = create<BasketState>((set, get) => ({
-  legs: [],
-  maxLegs: 3,
-  addLeg: (leg) => {
-    const { legs, maxLegs } = get();
-    // Dedupe: same symbol/expiry/kind/strike/side/orderType → bump lots on existing.
-    const sig = (l: BasketLeg | Omit<BasketLeg, 'id'>) =>
-      [l.symbol, l.expiry, l.kind, l.optionType ?? '', l.strike ?? '', l.side, l.orderType].join('|');
-    const key = sig(leg);
-    const existing = legs.find((l) => sig(l) === key);
-    if (existing) {
-      set({ legs: legs.map((l) => (l.id === existing.id ? { ...l, lots: Math.min(50, l.lots + leg.lots) } : l)) });
-      return { ok: true };
-    }
-    // Checked after the merge above: adding a lot to a leg already here needs no free slot.
-    if (legs.length >= maxLegs) return { ok: false, reason: `A basket holds up to ${maxLegs} different legs.` };
-    set({ legs: [...legs, { ...leg, id: uid() }] });
-    return { ok: true };
-  },
-  removeLeg: (id) => set((s) => ({ legs: s.legs.filter((l) => l.id !== id) })),
-  clear: () => set({ legs: [] }),
-  setLotsAll: (lots) => set((s) => ({ legs: s.legs.map((l) => ({ ...l, lots: Math.max(1, Math.min(50, lots)) })) })),
-  updateLeg: (id, patch) => set((s) => ({ legs: s.legs.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
-}));
+/** The same contract on the same side is one leg, whatever its size. */
+const legKey = (l: BasketItem | NewLeg) => (l.kind === 'stock' ? ['stock', l.symbol, l.side] : [l.symbol, l.expiry, l.kind, l.optionType ?? '', l.strike ?? '', l.side]).join('|');
+export const findLeg = (legs: readonly BasketItem[], leg: BasketItem | NewLeg) => legs.find(l => legKey(l) === legKey(leg));
 
-/** One-tap add for chain B/S: picks the ATM lot count = 1 and market order. */
-export function addQuickLeg(args: {
-  symbol: string;
-  expiry: string;
-  kind: 'option' | 'future';
-  optionType?: 'CE' | 'PE';
-  strike?: number;
-  side: Side;
-  snapPrice: number;
-}) {
-  return useFnoBasket.getState().addLeg({
-    ...args,
-    lots: 1,
-    orderType: 'market',
-    validity: 'DAY',
-  });
+/** Adds a leg, or its size to the same leg when it is there already. That needs no free slot. */
+export function addToLegs(legs: BasketItem[], leg: NewLeg, maxLegs: number): { legs: BasketItem[] } | { reason: string } {
+  const same = findLeg(legs, leg);
+  if (same) {
+    return { legs: legs.map(l => (l !== same ? l
+      : isStockLeg(l) ? { ...l, quantity: l.quantity + (leg as StockLeg).quantity }
+      : { ...l, lots: Math.min(MAX_LOTS, l.lots + (leg as BasketLeg).lots) })) };
+  }
+  if (legs.length >= maxLegs) return { reason: `A basket holds up to ${maxLegs} different legs.` };
+  return { legs: [...legs, { ...leg, id: uid() } as BasketItem] };
 }
 
-export const legPrice = (l: BasketLeg) => (l.orderType === 'limit' ? l.limitPrice ?? 0 : l.snapPrice);
+export const useFnoBasket = create<BasketState>((set, get) => ({
+  legs: [],
+  setLegs: legs => set({ legs }),
+  addLeg: (leg, maxLegs = QUICK_LEGS) => {
+    const result = addToLegs(get().legs, leg, maxLegs);
+    if ('reason' in result) return { ok: false, reason: result.reason };
+    set({ legs: result.legs });
+    return { ok: true };
+  },
+}));
+
+/** One lot at the market price, from a B or S button. */
+export function addQuickLeg(leg: Pick<BasketLeg, 'symbol' | 'expiry' | 'kind' | 'optionType' | 'strike' | 'side' | 'snapPrice'>, maxLegs?: number) {
+  return useFnoBasket.getState().addLeg({ ...leg, lots: 1, orderType: 'market', validity: 'DAY' }, maxLegs);
+}
+
+/** The other side of a leg. When that side is in the basket already, the two would only cancel out. */
+export function flipLeg(legs: BasketItem[], id: string): BasketItem[] | null {
+  const leg = legs.find(l => l.id === id);
+  if (!leg) return null;
+  const flipped = { ...leg, side: leg.side === 'buy' ? 'sell' : 'buy' } as BasketItem;
+  return findLeg(legs, flipped) ? null : legs.map(l => (l.id === id ? flipped : l));
+}
+
+/** True once the contract has stopped trading for good. Such a leg can only be removed. */
+export function legExpired(l: BasketItem, now = Date.now()): boolean {
+  if (isStockLeg(l)) return false;
+  const today = istDate(now);
+  return l.expiry < today || (l.expiry === today && sessionCloseMs(findInstrument(l.symbol), today, today) <= now);
+}
+
+export const legPrice = (l: BasketItem) => (!isStockLeg(l) && l.orderType === 'limit' ? l.limitPrice ?? 0 : l.snapPrice);
 export const legUnits = (l: BasketLeg): number | null => {
   const inst = findInstrument(l.symbol);
   return inst ? l.lots * instrumentForExpiry(inst, l.expiry).lotSize : null;
@@ -105,9 +107,15 @@ export function openingLots(l: BasketLeg, account: FnoAccount | null | undefined
 /** Cash the whole basket needs. Legs are placed one by one, so they are added up with no spread
  *  benefit, and lots that only close a holding need nothing. Null when a leg cannot be estimated:
  *  never shown as zero. */
-export function basketRequired(legs: BasketLeg[], margins: Map<string, number>, marketOf: (symbol: string) => MarketInputs | null, account?: FnoAccount | null): number | null {
+export function basketRequired(legs: BasketItem[], margins: Map<string, number>, marketOf: (symbol: string) => MarketInputs | null, account?: FnoAccount | null): number | null {
   let sum = 0;
   for (const l of legs) {
+    if (isStockLeg(l)) {
+      // Shares are paid in full; selling needs none, because only held shares can be sold.
+      if (!(l.snapPrice > 0)) return null;
+      if (l.side === 'buy') sum += l.snapPrice * l.quantity;
+      continue;
+    }
     const units = legUnits(l);
     const price = legPrice(l);
     if (units === null || !(price > 0)) return null;

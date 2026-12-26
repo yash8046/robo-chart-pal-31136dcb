@@ -1,623 +1,309 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Minus, Plus, Calendar, Lock, Search, ArrowUpRight, Info } from 'lucide-react';
-import { useCreateSip, useSipPlans } from '@/hooks/useSipData';
-import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
-import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
-import { trackActionForAd } from '@/lib/adService';
-import { STOCK_CANDIDATES } from '@/lib/recentlyViewedStocks';
-import { BINANCE_REST } from '@/lib/binanceApi';
+import { Calendar, Loader2, Lock, Minus, Plus, Repeat, Search } from 'lucide-react';
+import CryptoLogo from '@/components/CryptoLogo';
 import StockLogo from '@/components/StockLogo';
-import { calculateCharges } from '@/lib/tradingCharges';
-import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { getUsdToInrRate, VIRTUAL_USD_INR_RATE, formatCashINR } from '@/lib/exchangeRate';
-import { supabase } from '@/integrations/supabase/client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Segmented } from '@/components/ui/segmented';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useAuth } from '@/contexts/AuthContext';
+import { useCreateSip, useSipPlans } from '@/hooks/useSipData';
+import { PLAN_LIMITS, useSubscription } from '@/hooks/useSubscription';
 import { useUserRegion } from '@/hooks/useUserRegion';
-import {
-  computeNextSipExecution,
-  detectSipStockMarket,
-  formatSipExecutionLabel,
-  getTimeZoneShortName,
-  type SipMarketRegion,
-} from '@/lib/sipSchedule';
+import { trackActionForAd } from '@/lib/adService';
+import { BINANCE_REST } from '@/lib/binanceApi';
+import { displayStockSymbol } from '@/lib/displaySymbols';
+import { VIRTUAL_USD_INR_RATE, formatCashINR, formatMoneyINR, getUsdToInrRate } from '@/lib/exchangeRate';
+import { useTradingHolidays } from '@/lib/fno/config';
+import { freeCash } from '@/lib/portfolioMath';
+import { computeNextSipExecution, detectSipStockMarket, formatSipExecutionLabel, sipCoin, type SipMarketRegion } from '@/lib/sipSchedule';
+import { getSymbolDirectory, knownListing, searchListings } from '@/lib/symbolDirectory';
+import { calculateCharges } from '@/lib/tradingCharges';
+import { cn } from '@/lib/utils';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { CRYPTO_PAIRS } from '@/stores/cryptoStore';
+import { useTradingStore } from '@/stores/tradingStore';
+import { sipMayRunNow } from '../../supabase/functions/_shared/market/sipRun';
+
+type AssetType = 'stock' | 'crypto';
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  defaultAssetType?: 'stock' | 'crypto';
+  defaultAssetType?: AssetType;
   defaultSymbol?: string;
+  /** Name under the symbol, when the screen knows it. */
+  name?: string;
+  /** Price on the screen in account rupees, only for the estimate. The server buys at its own price. */
+  priceInr?: number | null;
+  /** The SIP page has no asset yet, so it can be searched here. */
   allowSymbolInput?: boolean;
   defaultMarketRegion?: SipMarketRegion;
 }
 
-// Quick amount presets per currency. Virtual cash is pegged 1 USD = ₹100,
-// so we want the USD presets to *feel* like the INR ones rather than a
-// literal currency conversion.
-const QUICK_AMOUNTS_INR = [1000, 5000, 10000, 25000];
-const QUICK_AMOUNTS_USD = [10, 50, 100, 250];
-const STEP = 500;
+// Virtual cash is pegged at 1 USD = ₹100, so the dollar steps feel like the rupee ones.
+const AMOUNTS = {
+  INR: { quick: [1000, 5000, 10000, 25000], step: 500, start: '5000', sign: '₹', locale: 'en-IN' },
+  USD: { quick: [10, 50, 100, 250], step: 5, start: '50', sign: '$', locale: 'en-US' },
+} as const;
 
-function getOrdinal(n: number): string {
-  const s = ['th', 'st', 'nd', 'rd'];
-  const v = n % 100;
-  return s[(v - 20) % 10] || s[v] || s[0];
+const ordinal = (n: number) => `${n}${n >= 11 && n <= 13 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th'}`;
+
+/** Price for the estimate when the screen has none. Null while loading or without an answer. */
+function useEstimatePrice(active: boolean, assetType: AssetType, symbol: string, region: SipMarketRegion, given?: number | null) {
+  const [fetched, setFetched] = useState<number | null>(null);
+  const wanted = active && !!symbol && !(given && given > 0);
+  useEffect(() => {
+    setFetched(null);
+    if (!wanted) return;
+    let cancelled = false;
+    void (async () => {
+      let price = 0;
+      if (assetType === 'crypto') {
+        const answer = await fetch(`${BINANCE_REST}/ticker/price?symbol=${symbol}`);
+        if (answer.ok) price = Number((await answer.json()).price) * (await getUsdToInrRate());
+      } else {
+        const ticker = knownListing(symbol)?.yahooSymbol ?? (region === 'US' || /[.^]/.test(symbol) ? symbol : `${symbol}.NS`);
+        const data = await fetchYahooFinanceData(ticker, '1D', false, region, true, true);
+        price = Number(data.regularMarketPrice || data.candles?.[data.candles.length - 1]?.close || 0) * (region === 'US' ? await getUsdToInrRate() : 1);
+      }
+      if (!cancelled && price > 0) setFetched(price);
+    })().catch(() => {});
+    return () => { cancelled = true; };
+  }, [wanted, assetType, symbol, region]);
+  return given && given > 0 ? given : fetched;
 }
 
-function Row({ label, value, tone = 'default' }: { label: string; value: string; tone?: 'default' | 'muted' | 'strong' }) {
-  const valClass =
-    tone === 'strong' ? 'text-foreground font-bold' :
-    tone === 'muted'  ? 'text-muted-foreground' :
-                        'text-foreground/85';
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-muted-foreground/80">{label}</span>
-      <span className={`font-mono tabular-nums ${valClass}`}>{value}</span>
-    </div>
-  );
-}
-
-
-export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '', allowSymbolInput = false, defaultMarketRegion }: Props) {
+/** The one popup that starts a SIP: stock page, crypto page and SIP page. */
+export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '', name, priceInr, allowSymbolInput = false, defaultMarketRegion }: Props) {
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const createSip = useCreateSip();
   const { data: sipPlans } = useSipPlans();
   const { plan } = useSubscription();
-  const limits = PLAN_LIMITS[plan];
-  const activeSipCount = sipPlans?.filter(s => s.status === 'active').length ?? 0;
-  const projectedActiveSipCount = activeSipCount + (createSip.isPending ? 1 : 0);
-  const sipLimitReached = limits.maxSips !== Infinity && projectedActiveSipCount >= limits.maxSips;
-  const amountRef = useRef<HTMLInputElement>(null);
+  const { maxSips } = PLAN_LIMITS[plan];
+  const limitReached = !!user && (sipPlans?.filter(s => s.status === 'active').length ?? 0) + (createSip.isPending ? 1 : 0) >= maxSips;
+  const cash = useTradingStore(s => freeCash(s.balance, s.lockedBalance));
+  // Holidays and special sessions from the admin calendar decide the date below.
+  useTradingHolidays();
 
-  // ── Region awareness ──────────────────────────────────────────────────
-  // GLOBAL users (USD account) input amounts in $ and create US-market
-  // stock SIPs that run on US market hours (09:30 ET). INDIA users stay on
-  // ₹ + NSE (09:15 IST). Crypto is global for both.
   const { user_region, display_currency, notification_timezone } = useUserRegion();
-  const isUsd = display_currency === 'USD';
-  const isUsAccountForStocks = user_region === 'GLOBAL';
-  const QUICK_AMOUNTS = isUsd ? QUICK_AMOUNTS_USD : QUICK_AMOUNTS_INR;
-  const STEP = isUsd ? 5 : 500;
-  const currencySymbol = isUsd ? '$' : '₹';
-  const localeForAmount = isUsd ? 'en-US' : 'en-IN';
-  const defaultBudget = isUsd ? '50' : '5000';
-
-  const today = new Date();
-  const todayDay = today.getDate();
-
-  const [budget, setBudget] = useState(defaultBudget);
-  const [sipDay, setSipDay] = useState<number>(todayDay);
-  const [showDayPicker, setShowDayPicker] = useState(false);
-  const [symbolInput, setSymbolInput] = useState(defaultSymbol);
-  const [assetType, setAssetType] = useState<'stock' | 'crypto'>(defaultAssetType);
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (open) {
-      setBudget(defaultBudget);
-      setSipDay(new Date().getDate());
-      setShowDayPicker(false);
-      setSymbolInput(defaultSymbol);
-      setAssetType(defaultAssetType);
-      setTimeout(() => amountRef.current?.focus(), 350);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, defaultSymbol, defaultAssetType, isUsd]);
-
-  // Search results from curated list
-  const searchResults = useMemo(() => {
-    if (!allowSymbolInput) return [];
-    const q = symbolInput.trim().toUpperCase();
-    if (!q) return [];
-    const filtered = STOCK_CANDIDATES.filter(s =>
-      s.symbol.includes(q) || s.name.toUpperCase().includes(q)
-    ).slice(0, 6);
-    return filtered;
-  }, [symbolInput, allowSymbolInput]);
-
-  const adjustBudget = (delta: number) => {
-    const current = Number(budget) || 0;
-    const next = Math.max(0, current + delta);
-    setBudget(String(next));
-  };
-
-  // Input amount in the user's display currency (₹ or $). Internally we
-  // always persist the SIP in INR (the app's accounting currency), so we
-  // convert USD → INR using the virtual cash peg (1 USD = ₹100) before
-  // sending to the server. This keeps charge math and quantity calcs
-  // identical across regions.
-  const numericAmountDisplay = Number(budget) || 0;
-  const numericAmountInr = isUsd ? numericAmountDisplay * VIRTUAL_USD_INR_RATE : numericAmountDisplay;
-  const activeSymbol = allowSymbolInput ? symbolInput : defaultSymbol;
-  const isValid = activeSymbol.trim().length > 0 && numericAmountDisplay > 0;
-
+  const money = AMOUNTS[display_currency === 'USD' ? 'USD' : 'INR'];
   const userTz = notification_timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const symbolForMarket = (activeSymbol || '').toUpperCase().trim();
-  const stockMarket = detectSipStockMarket(
-    symbolForMarket,
-    allowSymbolInput ? undefined : defaultMarketRegion,
-    isUsAccountForStocks ? 'US' : 'IN',
-  );
-  const isUsStockSip = assetType === 'stock' && stockMarket === 'US';
 
-  // ── Live price for the units estimate (refreshes when symbol/asset changes) ──
-  const [livePriceInr, setLivePriceInr] = useState<number | null>(null);
+  const [amount, setAmount] = useState<string>(money.start);
+  const [day, setDay] = useState(() => new Date().getDate());
+  const [pickDay, setPickDay] = useState(false);
+  const [assetType, setAssetType] = useState<AssetType>(defaultAssetType);
+  const [symbol, setSymbol] = useState(defaultSymbol);
+  const [query, setQuery] = useState('');
+  const [listReady, setListReady] = useState(false);
+
   useEffect(() => {
-    let cancelled = false;
-    setLivePriceInr(null);
-    const sym = activeSymbol.trim().toUpperCase();
-    if (!sym || !open) return;
-    (async () => {
-      try {
-        if (assetType === 'crypto') {
-          const pair = sym.endsWith('USDT') ? sym : `${sym}USDT`;
-          const r = await fetch(`${BINANCE_REST}/ticker/price?symbol=${pair}`);
-          if (!r.ok) return;
-          const d = await r.json();
-          const usd = Number(d.price) || 0;
-          const fx = await getUsdToInrRate();
-          if (!cancelled && usd > 0) setLivePriceInr(usd * fx);
-        } else {
-          const cleaned = sym.replace(/\.(NS|BO)$/i, '');
-          // US accounts → bare ticker (Yahoo defaults to NYSE/Nasdaq);
-          // India accounts → `.NS` for NSE.
-          const ySym = cleaned.includes('.') || cleaned.startsWith('^')
-            ? cleaned
-            : stockMarket === 'US'
-              ? cleaned
-              : `${cleaned}.NS`;
-          const data = await fetchYahooFinanceData(ySym, '1D', false, stockMarket, true, true);
-          const p = data.regularMarketPrice
-            || (data.candles?.length ? data.candles[data.candles.length - 1].close : 0);
-          if (!cancelled && Number(p) > 0) {
-            // For US stocks Yahoo returns USD — convert to INR for the
-            // internal estimate so `netAmountInr / priceInr` stays consistent.
-            const priceInr = stockMarket === 'US' ? Number(p) * (await getUsdToInrRate()) : Number(p);
-            setLivePriceInr(priceInr);
-          }
-        }
-      } catch {/* silent — breakdown still shows charges without units */}
-    })();
-    return () => { cancelled = true; };
-  }, [activeSymbol, assetType, open, stockMarket]);
+    if (!open) return;
+    setAmount(money.start);
+    setDay(new Date().getDate());
+    setPickDay(false);
+    setAssetType(defaultAssetType);
+    setSymbol(defaultSymbol);
+    setQuery('');
+    if (allowSymbolInput) void getSymbolDirectory().then(() => setListReady(true), () => {});
+  }, [open, defaultSymbol, defaultAssetType, money, allowSymbolInput]);
 
-  // ── Cost breakdown (SIP-discounted rates) — always computed in INR. ──
-  const chargeMarket = assetType === 'crypto'
-    ? 'crypto' as const
-    : stockMarket === 'US' ? 'us_stock' as const : 'in_stock' as const;
-  const charges = useMemo(
-    () => calculateCharges({ market: chargeMarket, mode: 'sip', notional: numericAmountInr }),
-    [chargeMarket, numericAmountInr],
-  );
-  const netAmountInr = Math.max(0, numericAmountInr - charges.total);
-  const estimatedUnits = livePriceInr && livePriceInr > 0 ? netAmountInr / livePriceInr : null;
-
-  // Display helper — render an INR-source amount in whichever currency the
-  // user is viewing the modal in.
-  const dispFromInr = (inr: number, decimals = 2) => {
-    if (!isUsd) return `₹${inr.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
-    const usd = inr / VIRTUAL_USD_INR_RATE;
-    return `$${usd.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
-  };
-
-  // ── Execution timezone & clock ─────────────────────────────────────────
-  // The next run is calculated in the asset market's local calendar and shifted
-  // over weekends/known exchange holidays before it is shown or saved.
-  const execLocale = isUsStockSip ? 'en-US' : 'en-IN';
-  const nextExecution = useMemo(() => computeNextSipExecution({
-    sipDay,
-    assetType,
-    marketRegion: stockMarket,
-    userTimeZone: userTz,
-  }), [sipDay, assetType, stockMarket, userTz]);
-  const nextExecDate = nextExecution.runAt;
-  const executionRegion = assetType === 'crypto' ? 'CRYPTO' : stockMarket;
-  const nextExecLabel = useMemo(
-    () => formatSipExecutionLabel(nextExecDate, executionRegion, userTz, { includeUserTime: true }),
-    [nextExecDate, executionRegion, userTz],
-  );
-  const marketZone = assetType === 'crypto' ? userTz : isUsStockSip ? 'America/New_York' : 'Asia/Kolkata';
-  const marketClockForExec = new Intl.DateTimeFormat(execLocale, {
-    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: marketZone,
-  }).format(nextExecDate);
-  const marketTzShort = getTimeZoneShortName(nextExecDate, marketZone, execLocale);
-  const userClockForExec = new Intl.DateTimeFormat(execLocale, {
-    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: userTz,
-  }).format(nextExecDate);
-  const userTzShort = getTimeZoneShortName(nextExecDate, userTz, execLocale);
-  const userClockSuffix = userTz !== marketZone
-    ? ` (${userClockForExec}${userTzShort ? ` ${userTzShort}` : ''})`
-    : '';
-  const executionTimeText = assetType === 'crypto'
-    ? `${marketClockForExec}${marketTzShort ? ' ' + marketTzShort : ''} (crypto runs 24×7)`
-    : `${marketClockForExec}${marketTzShort ? ' ' + marketTzShort : ''}${userClockSuffix}`;
-  const marketLabelForCopy = assetType === 'crypto'
-    ? 'markets are always open'
-    : isUsStockSip
-      ? 'the next US trading day if Wall Street is closed'
-      : 'the next trading day if NSE is closed';
-
-  // Hide the floating AlgoBot bubble (and any other floating widgets that
-  // listen to `sheet-open`) while the SIP modal is up so nothing overlaps.
+  // The floating assistant hides while a sheet is open.
   useEffect(() => {
     if (!open) return;
     document.body.classList.add('sheet-open');
     return () => { document.body.classList.remove('sheet-open'); };
   }, [open]);
 
-  if (!open) return null;
+  const crypto = assetType === 'crypto';
+  const asset = !symbol ? '' : crypto ? sipCoin(symbol) : symbol.toUpperCase().trim().replace(/\.(NS|BO)$/i, '');
+  const coin = asset.replace(/USDT$/, '');
+  const title = !asset ? '' : crypto ? coin : displayStockSymbol(asset);
+  const subtitle = !asset ? '' : crypto ? `${coin}/USDT` : name ?? knownListing(asset)?.name ?? 'Stock';
+  const region = detectSipStockMarket(asset, allowSymbolInput ? undefined : defaultMarketRegion, user_region === 'GLOBAL' ? 'US' : 'IN');
 
+  const results = useMemo(() => {
+    const q = query.trim().toUpperCase();
+    if (!allowSymbolInput || asset || !q) return [];
+    if (crypto) return CRYPTO_PAIRS.filter(p => p.symbol.startsWith(q) || p.baseAsset.includes(q)).slice(0, 6).map(p => ({ symbol: p.symbol, title: p.baseAsset, name: p.label }));
+    return searchListings(q, 12).filter(s => !/[=^]/.test(s.yahooSymbol)).slice(0, 6).map(s => ({ symbol: s.symbol, title: s.symbol, name: s.name }));
+    // `listReady` makes the search run again once the stock list has loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, crypto, asset, allowSymbolInput, listReady]);
 
+  const typed = Number(amount) || 0;
+  const budget = display_currency === 'USD' ? typed * VIRTUAL_USD_INR_RATE : typed;
+  const price = useEstimatePrice(open, assetType, asset, region, allowSymbolInput ? null : priceInr);
+  const charges = calculateCharges({ market: crypto ? 'crypto' : region === 'US' ? 'us_stock' : 'in_stock', mode: 'sip', notional: budget });
+  const invested = Math.max(0, budget - charges.total);
+  const next = computeNextSipExecution({ sipDay: day, assetType, marketRegion: region, userTimeZone: userTz });
+  const buysNow = sipMayRunNow({ next_run_at: next.runAt.toISOString() }, Date.now());
+  const digits = crypto ? 6 : 4;
 
-  // start_date and next_run_at use the same shifted execution target shown above.
-  const buildStartDate = (): string => {
-    return nextExecution.targetYmd;
-  };
-
-  const handleSubmit = async () => {
-    if (!isValid || sipLimitReached) return;
-
-    const rawSymbol = activeSymbol.toUpperCase().trim();
-    const symbol = assetType === 'stock'
-      ? rawSymbol.replace(/\.(NS|BO)$/i, '')
-      : rawSymbol;
-    // For stocks, embed the target market in `strategy` so sip-cron picks
-    // the right exchange / hours / ticker suffix.
-    const strategy = assetType === 'stock'
-      ? `market:${stockMarket}`
-      : undefined;
-    // Recompute at submit time so a stale memo (e.g. modal opened before
-    // market open) never pushes a market-hours SIP to a later slot.
-    const freshExec = computeNextSipExecution({
-      sipDay,
-      assetType,
-      marketRegion: stockMarket,
-      userTimeZone: userTz,
-    });
+  const submit = () => {
+    if (!asset || typed <= 0 || limitReached || createSip.isPending) return;
+    // Worked out again: the popup may have been open while the market opened or closed.
+    const run = computeNextSipExecution({ sipDay: day, assetType, marketRegion: region, userTimeZone: userTz });
     createSip.mutate({
       asset_type: assetType,
-      symbol,
+      symbol: asset,
       sip_type: 'fixed',
-      monthly_budget: numericAmountInr,
+      monthly_budget: budget,
       risk_level: 'medium',
-      start_date: freshExec.targetYmd,
-      next_run_at: freshExec.runAt.toISOString(),
-      next_target_date: freshExec.targetYmd,
-      original_sip_day: sipDay,
-      strategy,
-    }, {
-      onSuccess: () => {
-        trackActionForAd('sip');
-        onClose();
-      },
-      onError: (error: Error) => {
-        if (error.message.toLowerCase().includes('free plan limit')) {
-          toast.error(`Your plan allows ${limits.maxSips} active SIPs. Stop one or choose a higher plan.`);
-        }
-      },
-    });
+      start_date: run.targetYmd,
+      next_run_at: run.runAt.toISOString(),
+      next_target_date: run.targetYmd,
+      original_sip_day: day,
+      // sip-cron reads the exchange, its hours and the ticker from here.
+      strategy: crypto ? undefined : `market:${region}`,
+    }, { onSuccess: () => { trackActionForAd('sip'); onClose(); } });
   };
 
+  const leave = (path: string) => { onClose(); navigate(path); };
+
   return (
-    <div
-      data-native-ad-blocker
-      className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center"
-      style={{ fontFamily: 'Poppins, ui-sans-serif, system-ui, sans-serif' }}
-    >
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-2xl animate-in fade-in duration-300"
-        onClick={onClose}
-      />
-
-      {/* Card */}
-      <div
-        className="relative w-full sm:max-w-[420px] max-h-[92dvh] flex flex-col safe-area-bottom
-                   rounded-t-[28px] sm:rounded-[24px]
-                   bg-[#0F1319] sm:bg-[#0F1319]
-                   border-t border-white/[0.06] sm:border sm:border-white/[0.06]
-                   shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.8),0_30px_80px_-20px_rgba(0,0,0,0.9)]
-                   animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-300 ease-out"
+    <Sheet open={open} onOpenChange={o => { if (!o && !createSip.isPending) onClose(); }}>
+      <SheetContent
+        side="bottom"
+        data-native-ad-blocker
+        overlayClassName="z-[205]"
+        // The keyboard would cover the summary at once; the amount opens it when it is tapped.
+        onOpenAutoFocus={e => e.preventDefault()}
+        className="z-[210] mx-auto max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border-x border-border/60 bg-card px-5 pb-[calc(var(--app-safe-area-inset-bottom,0px)+20px)] pt-5"
       >
-        {/* Grabber */}
-        <div className="sm:hidden pt-2.5 pb-1 flex justify-center">
-          <div className="w-9 h-1 rounded-full bg-white/15" />
-        </div>
+        <SheetHeader className="pr-10 text-left">
+          <SheetTitle className="flex items-center gap-2.5 text-base font-bold leading-tight">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10"><Repeat className="h-4 w-4 text-primary" aria-hidden /></span>
+            Start a SIP
+          </SheetTitle>
+          <SheetDescription className="text-xs">Buys for the same amount every month, with practice money.</SheetDescription>
+        </SheetHeader>
 
-        {/* Scrollable content */}
-        <div className="relative flex-1 overflow-y-auto overscroll-contain px-6 pt-4 pb-6 space-y-6">
-          {/* Header */}
-          <header className="flex items-start justify-between">
-            <div className="min-w-0 pr-3">
-              <h2 className="text-[26px] leading-tight font-semibold tracking-tight text-white">
-                Start SIP
-              </h2>
-              <p className="mt-1 text-[13px] leading-snug text-white/45">
-                Automatically invest every month on your selected SIP date.
-              </p>
-            </div>
-            <button
-              onClick={onClose}
-              aria-label="Close"
-              className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white/55 hover:text-white hover:bg-white/[0.06] active:scale-90 transition"
-            >
-              <X className="w-[18px] h-[18px]" strokeWidth={2} />
-            </button>
-          </header>
-
-          {/* Asset */}
-          {allowSymbolInput ? (
-            <section className="space-y-2.5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/35">
-                Asset
-              </p>
+        <div className="mt-4 space-y-4">
+          {allowSymbolInput && !asset && (
+            <div className="space-y-3">
+              <Segmented label="What to buy" compact value={assetType} onChange={type => { setAssetType(type); setQuery(''); }} options={[{ key: 'stock', label: 'Stock' }, { key: 'crypto', label: 'Crypto' }]} />
               <div className="relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30 pointer-events-none" />
-                <input aria-label="Stock or crypto pair"
-                  type="text"
-                  value={symbolInput}
-                  onChange={e => setSymbolInput(e.target.value.toUpperCase().replace(/[^A-Z0-9.&_^ -]/g, ''))}
-                  placeholder={assetType === 'stock' ? 'Search stocks' : 'e.g. BTCUSDT'}
-                  className="w-full pl-11 pr-4 h-[52px] rounded-2xl bg-white/[0.04] border border-white/[0.06] text-[15px] font-medium text-white placeholder:text-white/25 outline-none focus:border-primary/50 focus:bg-white/[0.06] transition"
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input aria-label={crypto ? 'Search a coin' : 'Search a stock'} placeholder={crypto ? 'Search a coin, such as BTC' : 'Search a stock by name or symbol'} value={query} onChange={e => setQuery(e.target.value)} className="h-12 rounded-xl border-border/60 bg-muted/20 pl-10 text-base" />
+              </div>
+              {results.length > 0 && (
+                <ul className="divide-y divide-border/40 overflow-hidden rounded-xl border border-border/60">
+                  {results.map(r => (
+                    <li key={r.symbol}>
+                      <button type="button" onClick={() => setSymbol(r.symbol)} className="flex min-h-14 w-full items-center gap-3 px-3 text-left transition-colors hover:bg-muted/30 active:bg-muted/40">
+                        {crypto ? <CryptoLogo baseAsset={r.title} size={32} /> : <StockLogo symbol={r.symbol} name={r.name} size="sm" />}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-foreground">{r.title}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{r.name}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {query.trim() && !results.length && (crypto || listReady) && <p className="text-xs text-muted-foreground">Nothing found for “{query.trim()}”. Check the spelling or try the symbol.</p>}
+            </div>
+          )}
+
+          {asset && (
+            <div className="flex items-center gap-3 rounded-xl bg-muted/20 px-3.5 py-3">
+              {crypto ? <CryptoLogo baseAsset={coin} size={36} /> : <StockLogo symbol={asset} name={subtitle} size="md" />}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold text-foreground">{title}</p>
+                <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+              </div>
+              {allowSymbolInput
+                ? <Button variant="ghost" size="sm" className="min-h-9 shrink-0 text-primary" onClick={() => { setSymbol(''); setQuery(''); }}>Change</Button>
+                : <span className="shrink-0 font-mono text-sm font-bold tabular-nums text-foreground">{price ? formatMoneyINR(price) : '…'}</span>}
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <label htmlFor="sip-amount" className="block text-xs font-semibold text-muted-foreground">Amount every month</label>
+            <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/20 p-1.5 focus-within:ring-2 focus-within:ring-primary/30">
+              <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 rounded-lg" aria-label="Less" disabled={typed <= money.step} onClick={() => setAmount(String(Math.max(money.step, typed - money.step)))}><Minus /></Button>
+              <div className="flex min-w-0 flex-1 items-baseline justify-center gap-1">
+                <span className="text-lg font-semibold text-muted-foreground" aria-hidden>{money.sign}</span>
+                <input
+                  id="sip-amount" type="text" inputMode="numeric" autoComplete="off" placeholder="0"
+                  value={typed ? typed.toLocaleString(money.locale) : ''}
+                  onChange={e => setAmount(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                  style={{ width: `${Math.max(1, typed.toLocaleString(money.locale).length) + 0.5}ch` }}
+                  className="min-w-0 bg-transparent text-center font-mono text-2xl font-bold tabular-nums text-foreground outline-none placeholder:text-muted-foreground/50"
                 />
               </div>
+              <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 rounded-lg" aria-label="More" onClick={() => setAmount(String(typed + money.step))}><Plus /></Button>
+            </div>
+            <div className="flex gap-2">
+              {money.quick.map(q => (
+                <button key={q} type="button" aria-pressed={typed === q} onClick={() => setAmount(String(q))}
+                  className={cn('min-h-9 flex-1 rounded-lg border text-xs font-semibold transition-colors', typed === q ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border/60 text-muted-foreground hover:bg-muted/20')}>
+                  {money.sign}{q >= 1000 ? `${q / 1000}k` : q}
+                </button>
+              ))}
+            </div>
+          </div>
 
-              {assetType === 'stock' && searchResults.length > 0 && (
-                <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] overflow-hidden max-h-56 overflow-y-auto">
-                  {searchResults.map((s, i) => (
-                    <div
-                      key={s.symbol}
-                      className={`flex items-center gap-3 px-3 py-2.5 ${i > 0 ? 'border-t border-white/[0.04]' : ''}`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setSymbolInput(s.symbol)}
-                        className="flex items-center gap-3 flex-1 min-w-0 text-left active:scale-[0.99] transition"
-                      >
-                        <StockLogo symbol={s.symbol} name={s.name} size="sm" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[13px] font-semibold text-white truncate">{s.symbol}</p>
-                          <p className="text-[11px] text-white/45 truncate">{s.name}</p>
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { onClose(); navigate(`/stock/${s.symbol}?openSip=1`); }}
-                        className="flex items-center gap-1 px-2.5 h-7 rounded-lg bg-white/[0.05] text-[11px] font-semibold text-white/70 hover:bg-white/10 active:scale-95 transition"
-                      >
-                        View <ArrowUpRight className="w-3 h-3" />
-                      </button>
-                    </div>
+          <div className="overflow-hidden rounded-xl border border-border/60 bg-muted/20">
+            <button type="button" aria-expanded={pickDay} onClick={() => setPickDay(v => !v)} className="flex min-h-12 w-full items-center gap-3 px-3.5 text-left transition-colors hover:bg-muted/30">
+              <Calendar className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">On the {ordinal(day)} of every month</span>
+              <span className="text-xs font-semibold text-primary">{pickDay ? 'Done' : 'Change'}</span>
+            </button>
+            {pickDay && (
+              <div className="border-t border-border/40 p-2.5">
+                <div className="grid grid-cols-7 gap-1">
+                  {Array.from({ length: 31 }, (_, i) => i + 1).map(d => (
+                    <button key={d} type="button" aria-pressed={d === day} aria-label={`Day ${d}`} onClick={() => setDay(d)}
+                      className={cn('h-10 rounded-lg text-xs font-semibold tabular-nums transition-colors', d === day ? 'bg-primary text-primary-foreground' : 'text-foreground/80 hover:bg-muted/40')}>
+                      {d}
+                    </button>
                   ))}
                 </div>
-              )}
-
-              <div className="inline-flex rounded-full bg-white/[0.04] p-1 border border-white/[0.05]">
-                {(['stock', 'crypto'] as const).map(t => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setAssetType(t)}
-                    className={`px-4 h-7 rounded-full text-[11px] font-semibold transition-all active:scale-95 ${
-                      assetType === t
-                        ? 'bg-white/[0.09] text-white shadow-[0_1px_0_0_rgba(255,255,255,0.05)_inset]'
-                        : 'text-white/45 hover:text-white/70'
-                    }`}
-                  >
-                    {t === 'stock' ? 'Stock' : 'Crypto'}
-                  </button>
-                ))}
-              </div>
-            </section>
-          ) : (
-            <section>
-              <button
-                type="button"
-                className="w-full flex items-center gap-3 p-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.06] hover:bg-white/[0.06] transition text-left"
-              >
-                <div className="w-10 h-10 rounded-xl bg-white/[0.05] flex items-center justify-center overflow-hidden shrink-0">
-                  <StockLogo symbol={defaultSymbol} name={defaultSymbol} size="sm" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-semibold text-white truncate leading-tight">
-                    {defaultSymbol || '—'}
-                  </p>
-                  <p className="text-[11px] text-white/45 mt-0.5">
-                    {defaultAssetType === 'stock' ? 'Stock' : 'Crypto'}
-                  </p>
-                </div>
-              </button>
-            </section>
-          )}
-
-          {/* Monthly amount — hero */}
-          <section className="space-y-4">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/35 text-center">
-              Monthly Amount
-            </p>
-            <div className="flex items-center justify-center gap-5">
-              <button
-                type="button"
-                onClick={() => adjustBudget(-STEP)}
-                aria-label="Decrease amount"
-                className="w-11 h-11 rounded-full bg-white/[0.05] border border-white/[0.06] text-white/70 flex items-center justify-center hover:bg-white/[0.09] hover:text-white active:scale-90 transition"
-              >
-                <Minus className="w-4 h-4" strokeWidth={2.5} />
-              </button>
-              <div className="flex items-baseline gap-1.5 min-w-0">
-                <span className="text-[28px] font-medium text-white/45 leading-none">{currencySymbol}</span>
-                <input aria-label="Amount per instalment"
-                  ref={amountRef}
-                  type="number"
-                  inputMode="numeric"
-                  value={budget}
-                  onChange={e => setBudget(e.target.value.replace(/[^0-9]/g, ''))}
-                  placeholder="0"
-                  style={{ width: `${Math.max(String(budget || '0').length, 1) + 0.5}ch` }}
-                  className="bg-transparent text-[44px] font-semibold text-white placeholder:text-white/20 outline-none text-center tracking-tight tabular-nums leading-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => adjustBudget(STEP)}
-                aria-label="Increase amount"
-                className="w-11 h-11 rounded-full bg-primary/90 text-primary-foreground flex items-center justify-center shadow-[0_6px_20px_-6px_hsl(var(--primary)/0.6)] hover:brightness-110 active:scale-90 transition"
-              >
-                <Plus className="w-4 h-4" strokeWidth={2.8} />
-              </button>
-            </div>
-            <div className="flex justify-center gap-2">
-              {QUICK_AMOUNTS.map(amt => {
-                const active = Number(budget) === amt;
-                return (
-                  <button
-                    key={amt}
-                    type="button"
-                    onClick={() => setBudget(String(amt))}
-                    className={`px-3.5 h-8 rounded-full text-[12px] font-semibold transition-all active:scale-95 ${
-                      active
-                        ? 'bg-primary/15 text-primary border border-primary/40'
-                        : 'bg-white/[0.04] text-white/55 border border-white/[0.05] hover:text-white/80 hover:bg-white/[0.07]'
-                    }`}
-                  >
-                    {isUsd ? `$${amt >= 1000 ? `${amt / 1000}k` : amt}` : `₹${amt >= 1000 ? `${amt / 1000}k` : amt}`}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* SIP Date */}
-          <section>
-            <button
-              type="button"
-              onClick={() => setShowDayPicker(v => !v)}
-              className="w-full flex items-center gap-3 px-4 h-14 rounded-2xl bg-white/[0.04] border border-white/[0.06] hover:bg-white/[0.06] transition"
-            >
-              <div className="w-9 h-9 rounded-xl bg-white/[0.05] flex items-center justify-center">
-                <Calendar className="w-[18px] h-[18px] text-primary" strokeWidth={2} />
-              </div>
-              <div className="flex-1 text-left min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/35">
-                  SIP Date
-                </p>
-                <p className="text-[14px] font-semibold text-white leading-tight mt-0.5 truncate">
-                  {sipDay}{getOrdinal(sipDay)} of every month
-                </p>
-              </div>
-              <span className="text-[12px] font-medium text-primary">
-                {showDayPicker ? 'Done' : 'Change'}
-              </span>
-            </button>
-            {showDayPicker && (
-              <div className="mt-2 grid grid-cols-7 gap-1.5 p-3 rounded-2xl bg-white/[0.03] border border-white/[0.05] animate-in fade-in slide-in-from-top-1 duration-200">
-                {Array.from({ length: 31 }, (_, i) => i + 1).map(day => {
-                  const active = day === sipDay;
-                  return (
-                    <button
-                      key={day}
-                      type="button"
-                      onClick={() => setSipDay(day)}
-                      className={`h-9 rounded-lg text-[12px] font-semibold transition-all active:scale-90 ${
-                        active
-                          ? 'bg-primary text-primary-foreground shadow-[0_2px_10px_-2px_hsl(var(--primary)/0.55)]'
-                          : 'text-white/55 hover:bg-white/[0.06] hover:text-white'
-                      }`}
-                    >
-                      {day}
-                    </button>
-                  );
-                })}
+                {day > 28 && <p className="px-1 pt-2 text-xs text-muted-foreground">In shorter months it buys on the last day.</p>}
               </div>
             )}
-          </section>
+          </div>
 
-          {/* Breakdown */}
-          {numericAmountInr > 0 && (
-            <section className="rounded-2xl bg-white/[0.03] border border-white/[0.05] px-4 py-4">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/35 mb-3">
-                Summary
-              </p>
-              <div className="space-y-2.5 text-[13px]">
-                <BreakdownRow label="Monthly investment" value={dispFromInr(numericAmountInr, 2)} />
-                <BreakdownRow label="Estimated charges" value={`− ${dispFromInr(charges.total, 2)}`} muted />
-                <div className="h-px bg-white/[0.05] my-1" />
-                <BreakdownRow
-                  label="Net invested"
-                  value={dispFromInr(netAmountInr, 2)}
-                  accent
-                />
-                <BreakdownRow
-                  label="Estimated units"
-                  value={
-                    estimatedUnits != null
-                      ? `${estimatedUnits.toLocaleString('en-IN', {
-                          minimumFractionDigits: assetType === 'crypto' ? 6 : 4,
-                          maximumFractionDigits: assetType === 'crypto' ? 6 : 4,
-                        })} ${assetType === 'crypto' ? activeSymbol.replace(/USDT$/i, '') || 'units' : 'shares'}`
-                      : 'Calculating…'
-                  }
-                  muted
-                />
-                <BreakdownRow label="Frequency" value="Monthly" muted />
-                <BreakdownRow label="Next execution" value={nextExecLabel} muted />
-              </div>
-            </section>
-          )}
+          <dl className="space-y-2 rounded-xl bg-muted/10 p-4 text-xs">
+            <Line label="Charges, about" value={typed ? formatCashINR(charges.total) : '—'} />
+            <Line label="Invested each time" value={typed ? formatCashINR(invested) : '—'} strong />
+            <Line label={crypto ? 'Coins, about' : 'Shares, about'} value={price && typed ? `${(invested / price).toLocaleString(money.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })}${crypto ? ` ${coin}` : ''}` : '—'} />
+            <Line label="First buy" value={!asset ? '—' : buysNow ? 'Now' : formatSipExecutionLabel(next.runAt, crypto ? 'CRYPTO' : region, userTz, { includeUserTime: true })} />
+            <Line label="Free practice cash" value={formatCashINR(cash)} />
+          </dl>
+          {user && asset && typed > 0 && budget > cash && <p className="text-xs text-warning">Your free cash does not cover one instalment. The SIP starts, but skips a month in which the cash is missing.</p>}
 
-          {/* CTA */}
-          {sipLimitReached ? (
+          {!user ? (
+            <Button className="h-12 w-full rounded-2xl text-sm font-bold" onClick={() => leave('/auth')}>Sign in to start a SIP</Button>
+          ) : limitReached ? (
             <div className="space-y-3">
-              <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-amber-500/[0.08] border border-amber-500/20">
-                <Lock className="w-4 h-4 text-amber-700 dark:text-amber-400 flex-shrink-0 mt-0.5" />
-                <div className="flex-1">
-                  <p className="text-[13px] font-semibold text-white">SIP limit reached</p>
-                  <p className="text-[11.5px] text-white/55 mt-0.5 leading-snug">
-                    You've used all {limits.maxSips} active SIPs on your current plan. Upgrade for more.
-                  </p>
-                </div>
-              </div>
-              <Link
-                to="/credits"
-                onClick={onClose}
-                className="w-full h-[54px] flex items-center justify-center rounded-2xl font-semibold text-[15px]
-                           bg-gradient-to-b from-primary to-primary/85 text-primary-foreground
-                           shadow-[0_10px_30px_-10px_hsl(var(--primary)/0.6),0_0_0_1px_hsl(var(--primary)/0.3)_inset]
-                           hover:brightness-110 active:scale-[0.98] transition"
-              >
-                Upgrade Plan
-              </Link>
+              <p className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-foreground">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+                You use all {maxSips} SIPs of your plan. Stop one, or choose a plan with more.
+              </p>
+              <Button className="h-12 w-full rounded-2xl text-sm font-bold" onClick={() => leave('/credits')}>See the plans</Button>
             </div>
           ) : (
-            <button
-              onClick={handleSubmit}
-              disabled={!isValid || createSip.isPending}
-              className="w-full h-[54px] rounded-2xl font-semibold text-[15px] tracking-tight
-                         bg-gradient-to-b from-primary to-primary/85 text-primary-foreground
-                         shadow-[0_10px_30px_-10px_hsl(var(--primary)/0.6),0_0_0_1px_hsl(var(--primary)/0.3)_inset]
-                         hover:brightness-110 active:scale-[0.98]
-                         disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:brightness-100
-                         transition"
-            >
-              {createSip.isPending ? 'Starting SIP…' : 'Start SIP'}
-            </button>
+            <Button className="h-12 w-full rounded-2xl text-sm font-bold" disabled={!asset || typed <= 0 || createSip.isPending} onClick={submit}>
+              {createSip.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Starting the SIP</> : 'Start SIP'}
+            </Button>
           )}
         </div>
-      </div>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 
-function BreakdownRow({ label, value, muted, accent }: { label: string; value: string; muted?: boolean; accent?: boolean }) {
+function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className={muted ? 'text-white/40' : 'text-white/60'}>{label}</span>
-      <span
-        className={`font-mono tabular-nums ${
-          accent ? 'text-primary font-semibold' : muted ? 'text-white/55' : 'text-white/90 font-medium'
-        }`}
-      >
-        {value}
-      </span>
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dd className={cn('text-right font-mono tabular-nums', strong ? 'font-bold text-foreground' : 'text-foreground/80')}>{value}</dd>
     </div>
   );
 }

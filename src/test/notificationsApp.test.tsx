@@ -1,4 +1,5 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { firstTime } from '@/lib/notificationEcho';
 
@@ -130,6 +131,10 @@ describe('price alerts', () => {
   });
 });
 
+const plan = vi.hoisted(() => ({ plan: 'trader', loading: false }));
+vi.mock('@/hooks/useSubscription', async original => ({ ...(await original<object>()), useSubscription: () => plan }));
+const showSettings = () => render(<MemoryRouter><NotificationsMarketsSection /></MemoryRouter>);
+
 describe('notification settings', () => {
   const saved = {
     notifications_enabled: true, limit_filled: true, stop_loss_hit: true, take_profit_hit: true, sip_updates: true, price_alerts: true,
@@ -145,14 +150,14 @@ describe('notification settings', () => {
   const written = () => (wrote('upsert') as Record<string, unknown>[]).map(({ user_id: _u, user_timezone: _z, ...patch }) => patch);
 
   it('writes only the switch that was used', async () => {
-    render(<NotificationsMarketsSection />);
+    showSettings();
     fireEvent.click(await screen.findByRole('switch', { name: 'Stop-loss and target' }));
     await waitFor(() => expect(written()).toEqual([{ stop_loss_hit: false, take_profit_hit: false }]));
     expect(screen.getByRole('switch', { name: 'Orders' })).toBeChecked();
   });
 
   it('takes a switch back when saving fails', async () => {
-    render(<NotificationsMarketsSection />);
+    showSettings();
     const sip = await screen.findByRole('switch', { name: 'SIP' });
     h.answer = () => ({ data: null, error: { message: 'offline' } });
     fireEvent.click(sip);
@@ -163,14 +168,14 @@ describe('notification settings', () => {
 
   it('never shows defaults as the truth when loading fails', async () => {
     h.answer = () => ({ data: null, error: { message: 'offline' } });
-    render(<NotificationsMarketsSection />);
+    showSettings();
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByRole('switch')).toBeNull();
     expect(written()).toEqual([]);
   });
 
   it('switches one market time on without waking the others of its kind', async () => {
-    render(<NotificationsMarketsSection />);
+    showSettings();
     fireEvent.click(await screen.findByRole('button', { name: /Indian Stocks/ }));
     expect(screen.getByRole('switch', { name: '15 min before open' })).not.toBeChecked(); // the column holds it back
     fireEvent.click(screen.getByRole('switch', { name: 'At market open' }));
@@ -180,16 +185,40 @@ describe('notification settings', () => {
   it('hides market times and tips on a backend without those jobs', async () => {
     const off = { market_notices_enabled: { enabled: false } } as never;
     const spy = vi.spyOn(flagStore, 'subscribe').mockImplementation((tell) => { tell(off); return () => {}; });
-    render(<NotificationsMarketsSection />);
+    showSettings();
     expect(await screen.findByRole('switch', { name: 'App news' })).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: 'Learning tips' })).toBeNull();
     expect(screen.queryByText('Market times')).toBeNull();
     spy.mockRestore();
   });
 
+  it('a free account cannot switch on a message of the paid plans, and sees what it needs for it', async () => {
+    plan.plan = 'starter';
+    try {
+      showSettings();
+      expect(await screen.findByRole('link', { name: 'Holdings: see the plans' })).toBeTruthy();
+      expect(screen.queryByRole('switch', { name: 'Holdings' })).toBeNull();
+      expect(screen.getByRole('switch', { name: 'Watchlist' })).toBeTruthy();
+    } finally { plan.plan = 'trader'; }
+  });
+
+  it('does not lock the switch of a paying user while the plan is still loading', async () => {
+    Object.assign(plan, { plan: 'starter', loading: true });
+    try {
+      showSettings();
+      expect((await screen.findByRole('switch', { name: 'Holdings' }) as HTMLButtonElement).disabled).toBe(true);
+      expect(screen.queryByRole('link', { name: 'Holdings: see the plans' })).toBeNull();
+    } finally { Object.assign(plan, { plan: 'trader', loading: false }); }
+  });
+
+  it('offers opening and closing of every market', async () => {
+    showSettings();
+    for (const name of ['Indian Stocks (NSE/BSE)', 'F&O (NSE/BSE)', 'Commodities (MCX)', 'US Stocks']) expect(await screen.findByRole('switch', { name })).toBeTruthy();
+  });
+
   it('offers to turn notifications on only when this device is silent', async () => {
     h.permission = 'default';
-    render(<NotificationsMarketsSection />);
+    showSettings();
     fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull());
   });

@@ -6,12 +6,15 @@ import { getUsdToInrRate, formatPrice as formatActivePrice } from '@/lib/exchang
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { Search, X, Star, BookmarkPlus, ArrowUpRight, ArrowDownRight, Plus, GripVertical, ChevronDown, ExternalLink } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { currentUser } from '@/lib/currentUser';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { motion, AnimatePresence, Reorder, useDragControls, useMotionValue, useTransform } from 'framer-motion';
 import StockLogo from '@/components/StockLogo';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { WatchlistExpandedCard } from '@/components/WatchlistExpandedCard';
+import WatchlistTabs from '@/components/watchlist/WatchlistTabs';
+import { useWatchlist } from '@/hooks/useWatchlist';
+import { saveStockOrder } from '@/lib/stockWatchlist';
+import { toast } from 'sonner';
 
 
 interface MasterStock {
@@ -36,7 +39,8 @@ const REGION_TABS: { key: RegionFilter; label: string; flag?: string }[] = [
 ];
 
 export default function Watchlist() {
-  const { watchlist, loadUserWatchlist } = useTradingStore(useShallow((s) => ({ watchlist: s.watchlist, loadUserWatchlist: s.loadUserWatchlist })));
+  const { watchlist } = useTradingStore(useShallow((s) => ({ watchlist: s.watchlist })));
+  const { toggle } = useWatchlist('stock');
   const activeCurrency = useActiveCurrency();
   const navigate = useNavigate();
   const [showSearchModal, setShowSearchModal] = useState(false);
@@ -85,36 +89,17 @@ export default function Watchlist() {
 
   const handleAdd = async (stock: MasterStock) => {
     setAdding(stock.symbol);
-    const user = await currentUser();
-    if (!user) return;
-    await supabase.from('user_watchlist').insert({
-      user_id: user.id,
-      symbol: stock.symbol,
-      sort_order: watchlist.length,
-    });
-    await loadUserWatchlist();
-    setAdding(null);
+    try { await toggle(stock.symbol); }
+    catch { toast.error('Could not update watchlist. Please try again.'); }
+    finally { setAdding(null); }
   };
 
-  const handleRemove = useCallback(async (symbol: string) => {
-    const user = await currentUser();
-    if (!user) return;
-    await supabase.from('user_watchlist').delete().eq('user_id', user.id).eq('symbol', symbol);
-    await loadUserWatchlist();
-  }, [loadUserWatchlist]);
+  const handleRemove = async (symbol: string) => {
+    try { await toggle(symbol); }
+    catch { toast.error('Could not update watchlist. Please try again.'); }
+  };
 
-  const persistOrder = useCallback(async (symbols: string[]) => {
-    const user = await currentUser();
-    if (!user) return;
-    await Promise.all(
-      symbols.map((symbol, idx) =>
-        supabase.from('user_watchlist')
-          .update({ sort_order: idx })
-          .eq('user_id', user.id)
-          .eq('symbol', symbol)
-      )
-    );
-  }, []);
+  const persistOrder = useCallback((symbols: string[]) => saveStockOrder(symbols), []);
 
   const orderedItems = useMemo(() => {
     const map = new Map(watchlist.map(w => [w.symbol, w]));
@@ -143,9 +128,6 @@ export default function Watchlist() {
         <div className="flex items-center gap-2 min-w-0">
           <Star className="w-4 h-4 text-primary/80 flex-shrink-0" />
           <h2 className="text-[15px] font-bold text-foreground tracking-tight">Watchlist</h2>
-          <span className="text-[10px] text-muted-foreground/40 font-mono ml-1">
-            {visibleItems.length}/{orderedItems.length}
-          </span>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[10px] text-muted-foreground/45 font-mono hidden xs:inline">
@@ -173,6 +155,8 @@ export default function Watchlist() {
           </button>
         </div>
       </div>
+
+      <WatchlistTabs market="stock" className="px-4 pb-3" />
 
       {/* Region segmented control */}
       {orderedItems.length > 0 && (

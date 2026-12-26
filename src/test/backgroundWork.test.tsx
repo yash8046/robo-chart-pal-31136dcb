@@ -109,7 +109,7 @@ describe('work the app does when nobody is looking', () => {
     vi.stubGlobal('IntersectionObserver', class { constructor(cb: typeof report) { report = cb; } observe = vi.fn(); disconnect = vi.fn(); });
     const raf = vi.fn(() => 7), cancel = vi.fn();
     vi.stubGlobal('requestAnimationFrame', raf); vi.stubGlobal('cancelAnimationFrame', cancel);
-    render(<MarketTicker items={[]} speedSeconds={30} />);
+    render(<MarketTicker items={[]} pace={30} />);
     expect(raf).not.toHaveBeenCalled();
     report([{ isIntersecting: true }]);
     expect(raf).toHaveBeenCalledTimes(1);

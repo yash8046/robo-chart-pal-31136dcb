@@ -6,7 +6,8 @@ export function loadFavorites(): string[] {
     const stored = localStorage.getItem(KEY);
     if (stored) return JSON.parse(stored);
   } catch {}
-  return ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT'];
+  // Examples until the first change. Three, so the free limit of five still leaves room to add.
+  return ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'];
 }
 
 export function saveFavorites(list: string[]) {

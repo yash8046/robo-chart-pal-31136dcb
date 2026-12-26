@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Star, Search, X, Plus, Trash2 } from 'lucide-react';
 import { motion, useMotionValue, useTransform, AnimatePresence } from 'framer-motion';
@@ -6,7 +6,8 @@ import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { formatINR } from '@/lib/exchangeRate';
 import CryptoLogo from './CryptoLogo';
-import { CRYPTO_WATCHLIST_EVENT, loadFavorites, saveFavorites } from '@/lib/cryptoWatchlist';
+import WatchlistTabs from '@/components/watchlist/WatchlistTabs';
+import { useWatchlist } from '@/hooks/useWatchlist';
 
 interface PairTicker {
   symbol: string;
@@ -114,13 +115,8 @@ function CryptoCard({ ticker, onSelect, onRemove }: { ticker: PairTicker; onSele
 
 export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: string) => void }) {
   const { setSelectedPair, usdToInr } = useCryptoStore(useShallow((s) => ({ setSelectedPair: s.setSelectedPair, usdToInr: s.usdToInr })));
-  const [favorites, setFavorites] = useState<string[]>(loadFavorites);
-  useEffect(() => {
-    const refresh = () => setFavorites(loadFavorites());
-    window.addEventListener(CRYPTO_WATCHLIST_EVENT, refresh);
-    window.addEventListener('storage', refresh);
-    return () => { window.removeEventListener(CRYPTO_WATCHLIST_EVENT, refresh); window.removeEventListener('storage', refresh); };
-  }, []);
+  const { items, toggle: toggleItem } = useWatchlist('crypto');
+  const favorites = items as string[];
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -144,13 +140,7 @@ export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: stri
     return next;
   }, [priceMap, usdToInr]);
 
-  const toggle = (symbol: string) => {
-    const next = favorites.includes(symbol)
-      ? favorites.filter(s => s !== symbol)
-      : [...favorites, symbol];
-    setFavorites(next);
-    saveFavorites(next);
-  };
+  const toggle = (symbol: string) => { void toggleItem(symbol); };
 
   const handleClick = (symbol: string) => {
     setSelectedPair(symbol);
@@ -203,6 +193,8 @@ export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: stri
           )}
         </button>
       </div>
+
+      <WatchlistTabs market="crypto" />
 
       {/* Add panel */}
       <AnimatePresence>

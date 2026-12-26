@@ -102,12 +102,13 @@ export function daysToExpiry(expiry: string, nowMs = Date.now()): number {
 const RECENT_KEY = 'fno:recent:v1';
 const WATCH_KEY = 'fno:watch:v1';
 export interface SavedContract extends FnoContractItem { at: number }
+export const FNO_LISTS_EVENT = 'fno-lists';
 
 function read(key: string): SavedContract[] {
   try { const v = JSON.parse(localStorage.getItem(key) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 function write(key: string, v: SavedContract[]) {
-  try { localStorage.setItem(key, JSON.stringify(v)); window.dispatchEvent(new Event('fno-lists')); } catch { /* storage full */ }
+  try { localStorage.setItem(key, JSON.stringify(v)); window.dispatchEvent(new Event(FNO_LISTS_EVENT)); } catch { /* storage full */ }
 }
 
 export function pushRecent(list: SavedContract[], item: FnoContractItem, max = 10, now = Date.now()): SavedContract[] {
@@ -117,11 +118,8 @@ export function pushRecent(list: SavedContract[], item: FnoContractItem, max = 1
 export const readRecent = () => read(RECENT_KEY);
 export const recordRecent = (item: FnoContractItem) => write(RECENT_KEY, pushRecent(read(RECENT_KEY), item));
 export const readWatch = () => read(WATCH_KEY);
-export const isWatched = (key: string) => read(WATCH_KEY).some(x => x.key === key);
-export function toggleWatch(item: FnoContractItem) {
-  const list = read(WATCH_KEY);
-  write(WATCH_KEY, list.some(x => x.key === item.key) ? list.filter(x => x.key !== item.key) : [{ ...item, at: Date.now() }, ...list].slice(0, 50));
-}
+/** The first list only. Screens go through useWatchlist('fno'), which knows the open list and the limit. */
+export const writeWatch = (list: SavedContract[]) => write(WATCH_KEY, list);
 
 /** Overlay live prices onto saved items whose contract is in the current live set. */
 export function withLive(saved: SavedContract[], live: Map<string, FnoContractItem>): (SavedContract & { live: boolean })[] {

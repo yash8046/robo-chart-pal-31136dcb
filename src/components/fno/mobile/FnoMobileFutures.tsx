@@ -1,4 +1,5 @@
 import { TrendingDown, TrendingUp } from 'lucide-react';
+import { InstrumentLogo } from '@/components/fno/ContractLogo';
 import { cn } from '@/lib/utils';
 import type { FutureQuote } from '../../../../supabase/functions/_shared/options/chain';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
@@ -63,6 +64,7 @@ export default function FnoMobileFutures({ quote, board, source, sourceMessage, 
         return (
           <article key={f.expiry} className="overflow-hidden rounded-2xl border border-border/40 bg-card/40">
             <button type="button" onClick={() => { const item = futureContract(quote.symbol, f); if (item) onInspect(item); }} className="flex w-full items-start justify-between gap-3 p-3 text-left active:bg-primary/5" aria-label={`Open ${quote.symbol} ${fmtExpiry(f.expiry)} future quick actions`}>
+              <InstrumentLogo symbol={quote.symbol} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">
                   {quote.symbol}{' '}

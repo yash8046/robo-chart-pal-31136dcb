@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect, useMemo, type CSSProperties } from 'react';
 import { X, Search, Star, Pin, Info } from 'lucide-react';
-import { categories, getDrawingToolEducation, type DrawingMode } from '@/components/ChartDrawingTools';
+import { categories, getDrawingToolEducation, type DrawingLine, type DrawingMode } from '@/components/ChartDrawingTools';
 import { haptics } from '@/lib/haptics';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -37,6 +37,9 @@ interface DrawingToolsSheetProps {
   onRedo?: () => void;
   canUndo?: boolean;
   canRedo?: boolean;
+  drawings?: DrawingLine[];
+  onUpdateAll?: (updates: Pick<DrawingLine, 'visible' | 'locked'>) => void;
+  onClearAll?: () => void;
   isPinned: (m: DrawingMode) => boolean;
   togglePin: (m: DrawingMode) => void;
 }
@@ -44,6 +47,7 @@ interface DrawingToolsSheetProps {
 export default function DrawingToolsSheet({
   drawingMode, setDrawingMode, onClose,
   onUndo, onRedo, canUndo, canRedo,
+  drawings = [], onUpdateAll, onClearAll,
   isPinned, togglePin,
 }: DrawingToolsSheetProps) {
   const [activeTab, setActiveTab] = useState(() => getLastTab());
@@ -74,9 +78,10 @@ export default function DrawingToolsSheet({
   }, [activeTab, isPinned]);
 
   const filteredTools = useMemo(() => {
-    if (!search) return tabTools;
-    const q = search.toLowerCase();
-    return tabTools.filter(t => t.label.toLowerCase().includes(q));
+    const q = search.trim().toLowerCase();
+    if (!q) return tabTools;
+    // Through all tools, whichever tab is open; a group name such as "Elliott" finds its tools.
+    return categories.flatMap(c => c.tools.filter(t => c.name.toLowerCase().includes(q) || t.label.toLowerCase().includes(q)));
   }, [tabTools, search]);
 
   const recents = useMemo(() => {
@@ -130,6 +135,21 @@ export default function DrawingToolsSheet({
 
       {/* Divider */}
       <div className="mx-5 h-px flex-shrink-0" style={{ background: 'hsl(var(--foreground) / 0.04)' }} />
+
+      {/* What is on this chart: everything at once. A single drawing is changed by tapping it. */}
+      {drawings.length > 0 && onUpdateAll && (() => {
+        const shown = drawings.some(d => d.visible !== false), open = drawings.some(d => !d.locked);
+        return (
+          <div className="flex flex-shrink-0 items-center gap-2 px-4 pt-3 text-[11px]">
+            <span className="mr-auto text-muted-foreground">{drawings.length === 1 ? '1 drawing' : `${drawings.length} drawings`}</span>
+            {[
+              { label: shown ? 'Hide all' : 'Show all', run: () => onUpdateAll({ visible: !shown }) },
+              { label: open ? 'Lock all' : 'Unlock all', run: () => onUpdateAll({ locked: open }) },
+              { label: 'Remove all', run: () => onClearAll?.() },
+            ].map(a => <button key={a.label} type="button" onClick={() => { a.run(); haptics.light(); }} className="min-h-9 rounded-full border border-border px-3 font-semibold text-foreground/80 active:scale-95">{a.label}</button>)}
+          </div>
+        );
+      })()}
 
       {/* Search bar */}
       <div className="px-4 pt-3 pb-2 flex-shrink-0">

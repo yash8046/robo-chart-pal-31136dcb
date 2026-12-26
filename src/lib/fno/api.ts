@@ -180,7 +180,8 @@ async function fetchLiveQuote(symbol: string): Promise<FnoQuoteResult> {
       iv: d.quote.iv ?? inst?.fallbackIv ?? 0.2,
       ivSource: d.quote.iv ? 'historical_realized' : 'fallback',
       lotSize: d.quote.lotSize || inst?.lotSize || 0,
-      strikeStep: d.quote.strikeStep ?? inst?.strikeStep ?? 50,
+      // The feed measures the step at the lowest strikes, which lie far apart (1500 for NIFTY).
+      strikeStep: inst?.strikeStep ?? d.quote.strikeStep ?? 50,
       optionTick: inst?.tickSize,
       futureTick: inst?.tickSize,
       // The feed says "open" while either market trades; this is about this instrument's own.

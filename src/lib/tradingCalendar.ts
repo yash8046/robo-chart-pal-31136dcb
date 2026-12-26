@@ -2,7 +2,7 @@
 // panel reach both. Each market is checked on its own; never use one to gate another.
 import { getMarketStatus as calendarStatus, type MarketRegion } from '../../supabase/functions/_shared/tradingCalendar';
 
-export { getNextTradingDay, isTradingDay, startOfDayUtcInZone, ymdLocal } from '../../supabase/functions/_shared/tradingCalendar';
+export { getNextTradingDay, isStockSessionOpen, isTradingDay, startOfDayUtcInZone, stockSession, ymdLocal } from '../../supabase/functions/_shared/tradingCalendar';
 export type { MarketRegion };
 
 export type MarketStatus = {

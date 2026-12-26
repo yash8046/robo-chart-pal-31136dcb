@@ -1,11 +1,9 @@
-// The small pickers around the option chain: symbol, expiry and the plain-language guide.
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Search, Star, X } from 'lucide-react';
+// The small sheets around the option chain: expiry and the plain-language guide.
+import type { ReactNode } from 'react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { fmtExpiry } from '@/lib/fno/api';
 import { daysToExpiry } from '@/lib/fno/explore';
-import { favouriteSymbols, filterSymbols, recentSymbols, SYMBOL_FILTERS, toggleFavouriteSymbol, type SymbolFilter } from '@/lib/fno/chainSymbols';
 import { isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 
 interface SheetProps { open: boolean; onOpenChange: (open: boolean) => void }
@@ -37,58 +35,6 @@ export function ChainExpirySheet({ open, onOpenChange, expiries, expiry, inst, o
             <span className="ml-auto text-[13px] tabular-nums text-muted-foreground">{daysToExpiry(e)}d</span>
           </button>
         ))}
-      </div>
-    </Frame>
-  );
-}
-
-export function ChainSymbolSheet({ open, onOpenChange, instruments, symbol, onPick }: SheetProps & { instruments: FnoInstrument[]; symbol: string; onPick: (symbol: string) => void }) {
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<SymbolFilter>('all');
-  const [favourites, setFavourites] = useState<string[]>([]);
-  const [recents, setRecents] = useState<string[]>([]);
-  useEffect(() => {
-    if (!open) return;
-    const fav = favouriteSymbols();
-    setQuery(''); setFavourites(fav); setRecents(recentSymbols());
-    setFilter('all');
-  }, [open]);
-  const shown = useMemo(() => (open ? filterSymbols(instruments, { query, filter, favourites, recents }) : []), [open, instruments, query, filter, favourites, recents]);
-
-  return (
-    <Frame open={open} onOpenChange={onOpenChange} title="Change symbol" description="Search and choose the underlying of the option chain." tall>
-      <div className="px-4 pb-2">
-        <label className="flex min-h-12 items-center gap-2 rounded-2xl bg-foreground/[0.07] px-4">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search index, stock or commodity" aria-label="Search symbols" autoComplete="off" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground" />
-          {query && <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="-mr-2 grid h-10 w-10 place-items-center text-muted-foreground"><X className="h-4 w-4" /></button>}
-        </label>
-        <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 scrollbar-none" role="group" aria-label="Filter symbols">
-          {SYMBOL_FILTERS.map(f => (
-            <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} className={cn('min-h-10 shrink-0 rounded-full px-4 text-[13px] font-medium', filter === f.id ? 'bg-primary/15 text-primary' : 'bg-foreground/[0.07] text-muted-foreground')}>{f.label}</button>
-          ))}
-        </div>
-      </div>
-      <div className={list}>
-        {shown.map(i => {
-          const starred = favourites.includes(i.symbol);
-          return (
-            <div key={i.symbol} className={cn('flex items-center rounded-xl [content-visibility:auto] [contain-intrinsic-size:auto_60px]', i.symbol === symbol && 'bg-primary/15')}>
-              <button type="button" aria-current={i.symbol === symbol || undefined} onClick={() => { onPick(i.symbol); onOpenChange(false); }} className="min-h-[60px] min-w-0 flex-1 px-3 text-left">
-                <span className={cn('block truncate text-[15px] font-medium', i.symbol === symbol && 'text-primary')}>{i.name}</span>
-                <span className="block truncate text-xs text-muted-foreground">{i.symbol} · {i.exchange} · {i.kind === 'index' ? 'Index' : i.kind === 'stock' ? 'Stock' : 'Commodity'}</span>
-              </button>
-              <button type="button" aria-pressed={starred} aria-label={`${starred ? 'Remove' : 'Add'} ${i.symbol} ${starred ? 'from' : 'to'} favourites`} onClick={() => setFavourites(toggleFavouriteSymbol(i.symbol))} className="grid h-12 w-12 shrink-0 place-items-center">
-                <Star className={cn('h-5 w-5', starred ? 'fill-warning text-warning' : 'text-muted-foreground/60')} />
-              </button>
-            </div>
-          );
-        })}
-        {!shown.length && (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-            {query ? `Nothing matches “${query}”.` : filter === 'favourites' ? 'Tap the star next to a symbol to keep it here.' : 'Symbols you open will show up here.'}
-          </p>
-        )}
       </div>
     </Frame>
   );

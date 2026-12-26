@@ -24,6 +24,7 @@ import MarketClosedBanner from '@/components/MarketClosedBanner';
 import StockLogo from '@/components/StockLogo';
 import MarketIndices from '@/components/MarketIndices';
 import RecentlyViewedStocks from '@/components/RecentlyViewedStocks';
+import MarketClosedCard from '@/components/home/MarketClosedCard';
 import RecommendedForYou from '@/components/RecommendedForYou';
 
 // RegionOnboarding removed — region selection now lives inside OnboardingFlow.
@@ -559,6 +560,7 @@ function DesktopExploreTab() {
   return (
     <div className="space-y-6">
       <RecentlyViewedStocks />
+      <MarketClosedCard tab="stocks" />
       <RecommendedForYou />
       <ExploreStocks />
       
@@ -572,6 +574,7 @@ function ExploreTab() {
       {/* Primary banner: below the Explore/Watchlist/Holdings control, above Recently Viewed. */}
       <BannerAdSlot placement="home_primary" />
       <RecentlyViewedStocks />
+      <MarketClosedCard tab="stocks" />
       <RecommendedForYou />
       {/* ExploreStocks renders its own per-market banner (movers_in_top /
           movers_us_top) — no extra slot here, or India shows two. */}

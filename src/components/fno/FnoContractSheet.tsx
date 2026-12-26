@@ -4,46 +4,15 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import { absChange, contractName, isWatched, readContractNote, toggleWatch, writeContractNote, type FnoContractItem } from '@/lib/fno/explore';
+import { absChange, contractName, readContractNote, writeContractNote, type FnoContractItem } from '@/lib/fno/explore';
+import { useWatchlist } from '@/hooks/useWatchlist';
 import { fmtExpiry, inr } from '@/lib/fno/api';
 import { fnoContractCode } from '@/lib/fno/contractCode';
 import { findInstrument, isMonthlyExpiry } from '../../../supabase/functions/_shared/options/instruments';
 import FnoDepthInline from './FnoDepthInline';
 import type { FnoDepthExchange } from '@/lib/stocks/stocksApi';
 import type { FnoTicket } from './FnoTradeSheet';
-import { nseLogoPath, symbolLogoUrl } from '@/lib/tools/symbolLogo';
-
-// Which F&O underlyings are index products (no stock logo). Falls back to
-// the colored type pill (CALL/PUT/FUT/IDX).
-const INDEX_UNDERLYINGS = new Set(['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY', 'SENSEX', 'BANKEX']);
-
-function UnderlyingLogo({ symbol, type }: { symbol: string; type: FnoContractItem['type'] }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => { setFailed(false); }, [symbol]);
-  const isIndex = INDEX_UNDERLYINGS.has(symbol.toUpperCase());
-  const logo = isIndex ? null : symbolLogoUrl(nseLogoPath(symbol));
-  if (!logo || failed) {
-    return (
-      <span className={cn(
-        'grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[11px] font-bold',
-        type === 'CE' ? 'bg-gain/10 text-gain' : type === 'PE' ? 'bg-loss/10 text-loss' : 'bg-primary/10 text-primary',
-      )}>
-        {type}
-      </span>
-    );
-  }
-  return (
-    <img
-      src={logo}
-      alt=""
-      width={44}
-      height={44}
-      loading="lazy"
-      className="h-11 w-11 shrink-0 rounded-2xl bg-muted/40 object-contain p-1"
-      onError={() => setFailed(true)}
-    />
-  );
-}
+import { ContractLogo } from './ContractLogo';
 
 interface Props {
   contract: FnoContractItem | null;
@@ -67,7 +36,8 @@ const compact = (value: number | null | undefined) => value == null || !Number.i
       : value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
 const pct = (value: number | null) => value == null ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
-const typeLabel = (type: FnoContractItem['type']) => type === 'FUT' ? 'Future' : type === 'CE' ? 'Call' : type === 'PE' ? 'Put' : 'Index';
+const typeLabel = ({ type, symbol }: FnoContractItem) => type === 'FUT' ? 'Future' : type === 'CE' ? 'Call' : type === 'PE' ? 'Put'
+  : ({ stock: 'Stock', commodity: 'Commodity', index: 'Index' } as const)[findInstrument(symbol)?.kind ?? 'index'];
 const CARD = 'rounded-2xl border border-border/50 bg-card/60';
 
 /** Contract quick actions. Prices remain owned by the existing live/model feed; notes and bookmarks stay on-device. */
@@ -77,7 +47,7 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
   const contract = selected ?? lastContract.current;
   const [expanded, setExpanded] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);
-  const [watched, setWatched] = useState(false);
+  const watchlist = useWatchlist('fno');
   const [note, setNote] = useState('');
   const [draft, setDraft] = useState('');
   const [editingNote, setEditingNote] = useState(false);
@@ -89,7 +59,6 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
     if (!selected) return;
     setExpanded(false);
     setDragOffset(0);
-    setWatched(isWatched(selected.key));
     setNote(readContractNote(selected.key));
     setEditingNote(false);
     document.body.classList.add('sheet-open');
@@ -97,6 +66,7 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
   }, [selected?.key]);
 
   if (!contract) return null;
+  const watched = watchlist.has(contract.key);
   const absolute = absChange(contract.ltp, contract.changePct);
   const positive = (contract.changePct ?? 0) > 0;
   const negative = (contract.changePct ?? 0) < 0;
@@ -193,11 +163,11 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
           <SheetHeader className="space-y-0 pr-10 text-left">
             <div className="flex items-center gap-3">
-              <UnderlyingLogo symbol={contract.symbol} type={contract.type} />
+              <ContractLogo symbol={contract.symbol} type={contract.type} />
               <div className="min-w-0 flex-1">
                 <SheetTitle className="truncate text-[17px] font-semibold tracking-tight">{title}</SheetTitle>
                 <SheetDescription className="mt-0.5 truncate text-xs">
-                  {[typeLabel(contract.type), contract.expiry && `Expires ${fmtExpiry(contract.expiry)}`, contract.lotSize && `Lot ${contract.lotSize}`].filter(Boolean).join(' · ')}
+                  {[typeLabel(contract), contract.expiry && `Expires ${fmtExpiry(contract.expiry)}`, contract.lotSize && `Lot ${contract.lotSize}`].filter(Boolean).join(' · ')}
                 </SheetDescription>
               </div>
               <Button
@@ -205,7 +175,7 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
                 size="icon"
                 aria-label={watched ? `Remove ${title} from watchlist` : `Add ${title} to watchlist`}
                 aria-pressed={watched}
-                onClick={() => { toggleWatch(contract); setWatched(value => !value); }}
+                onClick={() => void watchlist.toggle(contract)}
                 className={cn('h-11 w-11 shrink-0 rounded-full', watched ? 'text-primary' : 'text-muted-foreground')}
               >
                 <Star className={cn('h-5 w-5 transition-transform duration-200', watched && 'scale-110 fill-current')} />
@@ -220,7 +190,7 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
             </p>
           </div>
           {/* A live price is the normal case and needs no label. Anything else must be told. */}
-          {!live && <p className="mt-1.5 text-xs text-warning">{source === 'model' ? 'Model value, not an exchange quote' : source === 'unavailable' ? 'No live price right now' : 'Last saved price'}</p>}
+          {!live && <p className="mt-1.5 text-xs text-warning">{source === 'model' ? 'Model value, not an exchange quote' : source === 'unavailable' ? 'No live price right now' : contract.ltp > 0 ? 'Last saved price' : 'Loading price…'}</p>}
 
           {(contract.bid != null || contract.ask != null) && <div className={cn('mt-4 grid grid-cols-2 divide-x divide-border/50', CARD)}>
             <QuoteSide label="Bid" price={contract.bid} quantity={contract.bidQuantity} tone="gain" />

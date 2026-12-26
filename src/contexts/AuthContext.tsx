@@ -10,6 +10,8 @@ import { setSmcStorageUserId } from '@/lib/smcStorage';
 import { setLearningStorageUserId } from '@/lib/tradingEducation';
 import { ensureAuthenticatedAccount } from '@/lib/appleAuthFlow';
 import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
+import { OPEN_LIST_KEY, WATCHLISTS_KEY } from '@/lib/watchlists';
+import { SAVED_BASKETS_KEY } from '@/lib/fno/savedBaskets';
 import { Capacitor } from '@capacitor/core';
 
 interface AuthContextType {
@@ -82,6 +84,8 @@ function resetUserScopedState({ keepAlerts = false } = {}) {
     localStorage.removeItem('algoinsight_credits_cache');
     localStorage.removeItem('algoinsight_pinned_tools');
     localStorage.removeItem('algoinsight:chart-prefs-unsaved');
+    // Extra watchlists and saved baskets belong to the account, which keeps its own copy.
+    for (const key of [WATCHLISTS_KEY, OPEN_LIST_KEY, SAVED_BASKETS_KEY]) localStorage.removeItem(key);
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const key = localStorage.key(i);
       if (key && ['chart_drawings', 'algoinsight.subscription:', 'price_alerts:', 'notification_prefs:', 'settings:notif-prefs:'].some((start) => key.startsWith(start))) localStorage.removeItem(key);

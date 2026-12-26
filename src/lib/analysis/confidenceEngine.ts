@@ -13,6 +13,7 @@
 //     high volatility w/o trend, sideways structure.
 // =============================================================================
 
+import { isStockSessionOpen, stockSession } from '@/lib/tradingCalendar';
 import { type OHLCV, calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcDMI } from '@/lib/technicalIndicators';
 import {
   type AnalysisOutput, type FactorScores, type FactorWeights, type Bias, type MarketStatus,
@@ -257,15 +258,16 @@ export function getMarketStatus(assetType: 'stock' | 'crypto', marketRegion: 'IN
   const hour = parseInt(get('hour'), 10);
   const min = parseInt(get('minute'), 10);
   const mins = hour * 60 + min;
+  // The calendar decides whether it trades: holidays, half days and special sessions included.
+  if (isStockSessionOpen(now.getTime(), marketRegion)) return 'open';
   if (wd === 'Sat' || wd === 'Sun') return 'weekend';
+  if (!stockSession(now.getTime(), marketRegion)) return 'closed';
   if (marketRegion === 'IN') {
     if (mins >= 9 * 60 && mins < 9 * 60 + 15) return 'pre_market';
-    if (mins >= 9 * 60 + 15 && mins <= 15 * 60 + 30) return 'open';
     if (mins > 15 * 60 + 30 && mins <= 16 * 60) return 'post_market';
     return 'closed';
   }
   if (mins >= 4 * 60 && mins < 9 * 60 + 30) return 'pre_market';
-  if (mins >= 9 * 60 + 30 && mins < 16 * 60) return 'open';
   if (mins >= 16 * 60 && mins < 20 * 60) return 'post_market';
   return 'closed';
 }

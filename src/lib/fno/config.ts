@@ -5,7 +5,7 @@ import { readDevice, writeDevice } from '@/lib/deviceCache';
 import { FNO_ON_SEPARATE_PROJECT } from '@/integrations/supabase/fnoClient';
 import { useAllFlags } from '@/lib/featureFlags';
 import { activeInstruments, setFnoInstruments, type FnoInstrument, type FnoInstrumentSpecRow } from '../../../supabase/functions/_shared/options/instruments';
-import { setIndianHolidays } from '../../../supabase/functions/_shared/tradingCalendar';
+import { setIndianHolidays, setSpecialSessions, type SpecialSession } from '../../../supabase/functions/_shared/tradingCalendar';
 import { DEFAULT_FNO_SETTINGS, holidayRowsToMap, settingsFromFlags, type FnoSettings, type HolidayRow } from '../../../supabase/functions/_shared/options/settings';
 
 // When F&O is deployed to the user's OWN Supabase (VITE_FNO_SUPABASE_URL),
@@ -52,10 +52,18 @@ export function useFnoSettings(): FnoSettings {
 }
 
 async function loadTradingHolidays(): Promise<boolean> {
-  const { data, error } = await supabase.from('trading_holidays').select('holiday_date,exchange,name,is_full_day').eq('exchange', 'NSE');
+  const [{ data, error }, special] = await Promise.all([
+    supabase.from('trading_holidays').select('holiday_date,exchange,name,is_full_day').eq('exchange', 'NSE'),
+    // The generated types are older than this table; a backend without it keeps the built-in days.
+    supabase.from('special_sessions' as never).select('segment,session_date,opens,closes,name'),
+  ]);
   if (!error) {
     setIndianHolidays(holidayRowsToMap(data as HolidayRow[]));
     writeDevice(HOLIDAYS_KEY, data);
+  }
+  if (!special.error && special.data) {
+    setSpecialSessions(special.data as unknown as SpecialSession[]);
+    writeDevice(SPECIAL_KEY, special.data);
   }
   return !error;
 }
@@ -68,6 +76,9 @@ const savedSpecs = readDevice<FnoInstrumentSpecRow[]>(SPECS_KEY);
 if (Array.isArray(savedSpecs) && savedSpecs.length) setFnoInstruments(savedSpecs);
 const savedHolidays = readDevice<HolidayRow[]>(HOLIDAYS_KEY);
 if (Array.isArray(savedHolidays) && savedHolidays.length) setIndianHolidays(holidayRowsToMap(savedHolidays));
+const SPECIAL_KEY = 'algoinsight:special-sessions:v1';
+const savedSpecial = readDevice<SpecialSession[]>(SPECIAL_KEY);
+if (Array.isArray(savedSpecial)) setSpecialSessions(savedSpecial);
 
 /** Applies the admin-managed Indian holidays app-wide. True once tried; the built-in list stays when it fails. */
 export function useTradingHolidays(): boolean {

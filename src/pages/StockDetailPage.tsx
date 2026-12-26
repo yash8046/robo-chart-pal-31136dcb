@@ -6,6 +6,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { shareAsset } from '@/lib/shareAsset';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
+import { useWatchlist } from '@/hooks/useWatchlist';
 import { toast } from 'sonner';
 import { formatIstTick, formatIstFull } from '@/lib/chartTime';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
@@ -16,7 +17,6 @@ import { withinTime } from '../../supabase/functions/_shared/withinTime';
 import { useLiveStockPrice } from '@/hooks/useLivePrice';
 import { useLiveCadence } from '@/hooks/useLiveCadence';
 import { supabase } from '@/integrations/supabase/client';
-import { currentUser } from '@/lib/currentUser';
 import { getUsdToInrRate, getCachedUsdToInrRate, formatMoneyINR, getActiveCurrency } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
@@ -42,6 +42,7 @@ import { incrementUserCounter } from '@/lib/userLocalStorage';
 import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { useOpenStock } from '@/hooks/useOpenStock';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { currentTicker, knownStock } from '@/lib/knownAsset';
 import { US_STOCK_UNIVERSE } from '@/data/usStockUniverse';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { syncNativeAppOpenSuppression, trackStockDetailOpenForAd } from '@/lib/adService';
@@ -411,7 +412,9 @@ export default function StockDetailPage() {
   // previous close (1D + intraday). Set => period start price (1W…5Y).
   const periodRefRef = useRef<number | null>(null);
   const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
-  const { marketRegion, setSelectedSymbol, setMarketRegion, watchlist, loadUserWatchlist, positions } = useTradingStore(useShallow((s) => ({ marketRegion: s.marketRegion, setSelectedSymbol: s.setSelectedSymbol, setMarketRegion: s.setMarketRegion, watchlist: s.watchlist, loadUserWatchlist: s.loadUserWatchlist, positions: s.positions })));
+  const { marketRegion, setSelectedSymbol, setMarketRegion, watchlist, positions } = useTradingStore(useShallow((s) => ({ marketRegion: s.marketRegion, setSelectedSymbol: s.setSelectedSymbol, setMarketRegion: s.setMarketRegion, watchlist: s.watchlist, positions: s.positions })));
+  // Name, logo, last price and order buttons do not wait for the server.
+  const known = useMemo(() => knownStock(symbol || '', marketRegion, linkedAsIndian), [symbol, marketRegion, linkedAsIndian]);
   useActiveCurrency(); // re-render fundamentals/grid when display currency (INR/USD) changes
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
@@ -465,37 +468,26 @@ export default function StockDetailPage() {
   }, [pageLiveQuote?.price, pageLiveQuote?.prevClose, usdToInr]);
 
 
+  const { toggle: toggleInList } = useWatchlist('stock');
   const toggleWatchlist = useCallback(async () => {
     if (!symbol || watchlistBusy) return;
     setWatchlistBusy(true);
     try {
-      const user = await currentUser();
-      if (!user) {
-        toast.error('Please sign in to use the watchlist');
-        return;
-      }
-      if (isInWatchlist) {
-        await supabase.from('user_watchlist').delete().eq('user_id', user.id).eq('symbol', symbol);
-        toast.success(`${symbol} removed from watchlist`);
-      } else {
-        await supabase.from('user_watchlist').insert({
-          user_id: user.id,
-          symbol,
-          sort_order: watchlist.length,
-        });
+      const result = await toggleInList(symbol);
+      if (result === 'removed') toast.success(`${symbol} removed from watchlist`);
+      if (result === 'added') {
         const nextWatchlistCount = watchlist.length + 1;
         awardPageXP('WATCHLIST_ADD').catch(() => {});
         if (nextWatchlistCount >= 5) unlockAchievement('watchlist_5').catch(() => {});
         if (nextWatchlistCount >= 15) unlockAchievement('watchlist_15').catch(() => {});
         toast.success(`${symbol} added to watchlist`);
       }
-      await loadUserWatchlist();
     } catch (e) {
       toast.error('Failed to update watchlist');
     } finally {
       setWatchlistBusy(false);
     }
-  }, [symbol, isInWatchlist, watchlist.length, loadUserWatchlist, watchlistBusy, awardPageXP, unlockAchievement]);
+  }, [symbol, watchlist.length, toggleInList, watchlistBusy, awardPageXP, unlockAchievement]);
 
   const openFullChart = useCallback(() => {
     if (!data) return;
@@ -543,13 +535,6 @@ export default function StockDetailPage() {
         .replace(/^M_MFIN(?=\.|$)/i, 'M&MFIN')
         .replace(/^M_M(?=\.|$)/i, 'M&M');
       const isNifty50Page = NIFTY_50_INDEX_SYMBOLS.has(normalizedSymbol.toUpperCase());
-      const legacyYahooAliases: Record<string, string> = {
-        ZOMATO: 'ETERNAL.NS',
-        'ZOMATO.NS': 'ETERNAL.NS',
-        TATAMOTORS: 'TMPV.NS',
-        'TATAMOTORS.NS': 'TMPV.NS',
-        'TATAMOTORS.BO': 'TMPV.BO',
-      };
       const candidateSymbols = Array.from(new Set([
         normalizedSymbol,
         decodedRouteSymbol,
@@ -561,10 +546,10 @@ export default function StockDetailPage() {
       const existing = dataRef.current;
       // Once resolved, a timeframe switch needs history only, not metadata/FX.
       const reuse = existing && (existing.symbol === normalizedSymbol || existing.yahooSymbol === normalizedSymbol || existing.symbol === symbol);
-      const inferredYahoo = legacyYahooAliases[normalizedSymbol.toUpperCase()] || normalizedSymbol;
-      const explicitYahoo = inferredYahoo.includes('.') || inferredYahoo.startsWith('^') || METAL_SYMBOLS.has(inferredYahoo);
+      const listed = knownStock(symbol, marketRegion, linkedAsIndian);
+      const inferredYahoo = listed.yahooSymbol;
       const prefetchRegion: 'IN' | 'US' = isIndianSymbol(inferredYahoo) ? 'IN' : 'US';
-      const earlyHistory = !reuse && explicitYahoo && (prefetchRegion === 'IN' || usMarketEnabled || METAL_SYMBOLS.has(inferredYahoo))
+      const earlyHistory = !reuse && listed.sure && (prefetchRegion === 'IN' || usMarketEnabled || METAL_SYMBOLS.has(inferredYahoo))
         ? fetchYahooFinanceData(inferredYahoo, TF_MAP[tf] || 'SD_1D', false, prefetchRegion, false, true) : null;
       // Attach rejection immediately while metadata is still being read.
       earlyHistory?.catch(() => {});
@@ -573,30 +558,29 @@ export default function StockDetailPage() {
         .from('watchlist_stocks')
         .select('symbol, name, yahoo_symbol, stock_type, pe_ratio, market_cap, eps, revenue, dividend_yield, fundamentals_status, fundamentals_checked_at, fundamentals_source_symbol')
         .in('symbol', candidateSymbols).maybeSingle());
-      const [stockRowRes, rate, niftyRowsRes] = await Promise.all([
-        rowRequest ? withinTime(rowRequest, 2500, { data: null }) : Promise.resolve({ data: { ...existing!, yahoo_symbol: existing!.yahooSymbol } }),
-        reuse ? Promise.resolve(getCachedUsdToInrRate()) : getUsdToInrRate(),
-        isNifty50Page && !reuse ? withinTime(supabase.from('watchlist_stocks').select('symbol, name, yahoo_symbol')
-          .in('symbol', [...NIFTY_50_SYMBOLS]).eq('is_active', true), 6000, { data: null }) : Promise.resolve({ data: null }),
+      const [stockRowRes, rate] = await Promise.all([
+        // The device knows this stock already: the row adds key figures and is merged when it comes.
+        rowRequest ? withinTime(rowRequest, listed.sure ? 0 : 2500, { data: null }) : Promise.resolve({ data: { ...existing!, yahoo_symbol: existing!.yahooSymbol } }),
+        reuse || (listed.sure && prefetchRegion === 'IN') ? Promise.resolve(getCachedUsdToInrRate()) : getUsdToInrRate(),
       ]);
       if (revision !== fetchRevision.current) return;
 
-      if (isNifty50Page) {
-        const rows = (niftyRowsRes.data || []) as NiftyConstituent[];
-        const orderedRows = [...rows].sort((a, b) => NIFTY_50_SYMBOLS.indexOf(a.symbol as any) - NIFTY_50_SYMBOLS.indexOf(b.symbol as any));
-        setNiftyConstituents(orderedRows);
-      } else {
-        setNiftyConstituents([]);
-      }
+      // The companies of the index stand below the chart, so the chart does not wait for them.
+      if (!isNifty50Page) setNiftyConstituents([]);
+      else if (!reuse) void withinTime(supabase.from('watchlist_stocks').select('symbol, name, yahoo_symbol')
+        .in('symbol', [...NIFTY_50_SYMBOLS]).eq('is_active', true), 6000, { data: null }).then(({ data: rows }) => {
+        if (revision !== fetchRevision.current || !rows) return;
+        setNiftyConstituents([...(rows as NiftyConstituent[])].sort((a, b) => NIFTY_50_SYMBOLS.indexOf(a.symbol as any) - NIFTY_50_SYMBOLS.indexOf(b.symbol as any)));
+      }, () => {});
 
       const stockRow = stockRowRes.data as any;
       const isMetal = METAL_SYMBOLS.has(normalizedSymbol.toUpperCase());
       let rawYahooSym = isMetal
         ? normalizedSymbol.toUpperCase()
-        : stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' && !linkedAsIndian ? normalizedSymbol : `${normalizedSymbol}.NS`));
-      let yahooSym = legacyYahooAliases[rawYahooSym.toUpperCase()] || rawYahooSym;
+        : stockRow?.yahoo_symbol || (listed.sure ? listed.yahooSymbol : normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' && !linkedAsIndian ? normalizedSymbol : `${normalizedSymbol}.NS`));
+      let yahooSym = currentTicker(rawYahooSym);
       const displaySymbol = stockRow?.symbol || normalizedSymbol;
-      let name = displayStockSymbol(yahooSym, stockRow?.name || displaySymbol);
+      let name = displayStockSymbol(yahooSym, stockRow?.name || listed.name);
       let resolvedRegion: 'IN' | 'US' = isMetal ? 'US' : (isIndianSymbol(yahooSym) ? 'IN' : 'US');
       if (resolvedRegion === 'US' && !isMetal && !usMarketEnabled) {
         setFetchError('US Market Access is currently disabled.');
@@ -621,7 +605,7 @@ export default function StockDetailPage() {
         // Fallback: when stock isn't in our `watchlist_stocks` table the code
         // above blindly appends `.NS` for IN-region users — that 404s for US
         // tickers like MU, NVDA, etc. Retry as a plain US symbol before giving up.
-        const canRetryAsUs = !isMetal && !stockRow?.yahoo_symbol &&
+        const canRetryAsUs = !isMetal && !stockRow?.yahoo_symbol && !listed.sure &&
           !normalizedSymbol.includes('.') && !normalizedSymbol.startsWith('^') &&
           usMarketEnabled && !linkedAsIndian && resolvedRegion === 'IN';
         if (!canRetryAsUs) throw primaryErr;
@@ -710,7 +694,8 @@ export default function StockDetailPage() {
         ...(reuse ? existing : {}),
         name, symbol: displaySymbol, yahooSymbol: yahooSym, price, previousClose: refPrice,
         change, changePercent: changePct, currency: 'INR',
-        exchange: chartData.exchangeName || (isIndian ? 'NSE' : 'NASDAQ'),
+        // Yahoo calls the National Stock Exchange "NSI".
+        exchange: (isIndian && !isMetal ? listed.exchange : chartData.exchangeName) || (isIndian ? 'NSE' : 'NASDAQ'),
         candles,
         marketCap: stockRow?.market_cap != null ? Number(stockRow.market_cap) * convRate : existing?.marketCap,
         peRatio: stockRow?.pe_ratio != null ? Number(stockRow.pe_ratio) : existing?.peRatio,
@@ -729,8 +714,18 @@ export default function StockDetailPage() {
       setChartLoading(false);
       hasLoadedRef.current = true;
       if (!stockRow) void rowRequest?.then(({ data: late }) => {
-        if (!late?.name || revision !== fetchRevision.current) return;
-        setData(prev => (prev && prev.yahooSymbol === yahooSym && prev.name === name ? { ...prev, name: displayStockSymbol(yahooSym, late.name) } : prev));
+        if (!late || revision !== fetchRevision.current) return;
+        // Only fills what is still empty: newer figures may have arrived in the meantime.
+        const figure = (value: unknown, factor = 1) => (value == null ? undefined : Number(value) * factor);
+        setData(prev => (prev && prev.yahooSymbol === yahooSym ? {
+          ...prev,
+          name: prev.name === name && late.name ? displayStockSymbol(yahooSym, late.name) : prev.name,
+          marketCap: prev.marketCap ?? figure(late.market_cap, convRate),
+          peRatio: prev.peRatio ?? figure(late.pe_ratio),
+          eps: prev.eps ?? figure(late.eps, convRate),
+          revenue: prev.revenue ?? figure(late.revenue, convRate),
+          dividendYield: prev.dividendYield ?? figure(late.dividend_yield),
+        } : prev));
       }, () => {});
 
       // the upstream overlay for Indian cash-segment stocks: the APK uses the upstream for the
@@ -931,37 +926,8 @@ export default function StockDetailPage() {
   const errorText = connectionProblem ? 'No answer from the server. Check your connection and try again.' : fetchError;
   useAutoRetry(loading ? 'loading' : !data && connectionProblem ? 'failed' : 'done', () => { void fetchData(chartTf); });
 
-  if (loading) {
-    return (
-      <div className="flex flex-col h-[100dvh] bg-background">
-        <div className="flex items-center gap-3 px-4 pt-4 pb-3 safe-area-top">
-          <button aria-label="Back" onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30">
-            <ArrowLeft className="w-5 h-5 text-foreground" />
-          </button>
-          <div className="h-5 w-32 bg-muted/30 rounded animate-pulse" />
-        </div>
-        <div className="flex-1 px-4 space-y-4 overflow-y-auto pb-28">
-          <div className="h-20 bg-card/40 rounded-2xl animate-pulse" />
-          <div className="h-[280px] bg-card/40 rounded-2xl animate-pulse" />
-          <div className="grid grid-cols-2 gap-2.5">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-16 bg-card/40 rounded-2xl animate-pulse" />
-            ))}
-          </div>
-        </div>
-        {/* Sticky Bottom Actions placeholder — visible while loading */}
-        <div data-ad-safe-zone className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
-          <div className="flex gap-2.5 p-3.5 max-w-md mx-auto">
-            <div className="h-[52px] w-[88px] rounded-2xl bg-muted/20 animate-pulse" />
-            <div className="flex-1 h-[52px] rounded-2xl bg-muted/20 animate-pulse" />
-            <div className="flex-1 h-[52px] rounded-2xl bg-muted/20 animate-pulse" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!data) {
+  // A share the app knows stays on screen when the connection fails; the chart says so and tries again.
+  if (!data && !loading && !(connectionProblem && known.sure)) {
     return (
       <div className="flex flex-col h-[100dvh] bg-background items-center justify-center px-6">
         <div className="w-14 h-14 rounded-full bg-loss/10 flex items-center justify-center mb-3">
@@ -983,22 +949,29 @@ export default function StockDetailPage() {
     );
   }
 
-  const headerReference = periodReference ?? (chartLoading ? null : detailChangeReference(chartCandles, chartTf, data.previousClose));
-  const headerChange = headerReference ? data.price - headerReference : null;
+  // Until the server has answered, the page shows what the device knows; an order waits for the real price.
+  const shown: StockFundamentals = data ?? {
+    name: known.name, symbol: known.symbol, yahooSymbol: known.yahooSymbol, exchange: known.exchange,
+    price: known.price ?? 0, previousClose: 0, change: 0, changePercent: 0, currency: 'INR', candles: [],
+  };
+  const headerReference = !data
+    ? (known.price && known.changePct !== null ? known.price / (1 + known.changePct / 100) : null)
+    : periodReference ?? (chartLoading ? null : detailChangeReference(chartCandles, chartTf, shown.previousClose));
+  const headerChange = headerReference ? shown.price - headerReference : null;
   const headerChangePct = headerReference && headerChange !== null ? headerChange / headerReference * 100 : null;
   const isUp = (headerChange ?? 0) >= 0;
 
   const fundItems: { icon: any; label: string; value: string; infoTerm?: string }[] = [];
-  if (data.marketCap != null) fundItems.push({ icon: Building2, label: 'Market Cap', value: formatLargeNumber(data.marketCap), infoTerm: 'Market Cap' });
-  if (data.peRatio != null) fundItems.push({ icon: BarChart3, label: 'P/E Ratio', value: data.peRatio.toFixed(2), infoTerm: 'P/E Ratio' });
-  if (data.eps != null) fundItems.push({ icon: DollarSign, label: 'EPS', value: formatMoneyINR(data.eps), infoTerm: 'EPS' });
-  if (data.revenue != null) fundItems.push({ icon: Layers, label: 'Revenue', value: formatLargeNumber(data.revenue), infoTerm: 'Revenue' });
-  if (data.dividendYield != null && data.dividendYield > 0) fundItems.push({ icon: Target, label: 'Div Yield', value: `${(data.dividendYield * 100).toFixed(2)}%`, infoTerm: 'Dividend Yield' });
-  if (data.volume != null) fundItems.push({ icon: Activity, label: 'Volume', value: data.volume.toLocaleString('en-IN') });
-  if (data.avgVolume != null) fundItems.push({ icon: Layers, label: 'Avg Volume', value: data.avgVolume.toLocaleString('en-IN') });
-  if (data.high52w != null) fundItems.push({ icon: TrendingUp, label: '52W High', value: formatMoneyINR(data.high52w) });
-  if (data.low52w != null) fundItems.push({ icon: TrendingDown, label: '52W Low', value: formatMoneyINR(data.low52w) });
-  if (data.beta != null) fundItems.push({ icon: Activity, label: 'Beta', value: data.beta.toFixed(2) });
+  if (shown.marketCap != null) fundItems.push({ icon: Building2, label: 'Market Cap', value: formatLargeNumber(shown.marketCap), infoTerm: 'Market Cap' });
+  if (shown.peRatio != null) fundItems.push({ icon: BarChart3, label: 'P/E Ratio', value: shown.peRatio.toFixed(2), infoTerm: 'P/E Ratio' });
+  if (shown.eps != null) fundItems.push({ icon: DollarSign, label: 'EPS', value: formatMoneyINR(shown.eps), infoTerm: 'EPS' });
+  if (shown.revenue != null) fundItems.push({ icon: Layers, label: 'Revenue', value: formatLargeNumber(shown.revenue), infoTerm: 'Revenue' });
+  if (shown.dividendYield != null && shown.dividendYield > 0) fundItems.push({ icon: Target, label: 'Div Yield', value: `${(shown.dividendYield * 100).toFixed(2)}%`, infoTerm: 'Dividend Yield' });
+  if (shown.volume != null) fundItems.push({ icon: Activity, label: 'Volume', value: shown.volume.toLocaleString('en-IN') });
+  if (shown.avgVolume != null) fundItems.push({ icon: Layers, label: 'Avg Volume', value: shown.avgVolume.toLocaleString('en-IN') });
+  if (shown.high52w != null) fundItems.push({ icon: TrendingUp, label: '52W High', value: formatMoneyINR(shown.high52w) });
+  if (shown.low52w != null) fundItems.push({ icon: TrendingDown, label: '52W Low', value: formatMoneyINR(shown.low52w) });
+  if (shown.beta != null) fundItems.push({ icon: Activity, label: 'Beta', value: shown.beta.toFixed(2) });
 
   const mainContent = (
     <div className={`flex flex-col ${isMobile ? 'h-[100dvh]' : 'h-full'} bg-background`}>
@@ -1006,10 +979,10 @@ export default function StockDetailPage() {
         <button aria-label="Back" onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30 active:scale-95 transition-transform">
           <ArrowLeft className="w-5 h-5 text-foreground" />
         </button>
-        <StockLogo symbol={data.symbol} name={data.name} size="md" />
+        <StockLogo symbol={shown.symbol} name={shown.name} size="md" />
         <div className="flex-1 min-w-0">
-          <h1 className="text-base font-bold text-foreground truncate">{data.name}</h1>
-          <p className="text-[10px] text-muted-foreground/50 font-mono">{displayStockSymbol(data.yahooSymbol, data.symbol)} · {data.exchange}</p>
+          <h1 className="text-base font-bold text-foreground truncate">{shown.name}</h1>
+          <p className="text-[10px] text-muted-foreground/50 font-mono">{[displayStockSymbol(shown.yahooSymbol, shown.symbol), shown.exchange].filter(Boolean).join(' · ')}</p>
         </div>
         <button
           onClick={toggleWatchlist}
@@ -1037,9 +1010,9 @@ export default function StockDetailPage() {
           onClick={() =>
             shareAsset({
               kind: 'stock',
-              id: data.yahooSymbol || data.symbol,
-              name: data.name,
-              priceText: formatMoneyINR(data.price),
+              id: shown.yahooSymbol || shown.symbol,
+              name: shown.name,
+              priceText: formatMoneyINR(shown.price),
             })
           }
           className="w-10 h-10 rounded-xl flex items-center justify-center active:scale-90 transition-all"
@@ -1060,15 +1033,15 @@ export default function StockDetailPage() {
         <div className="px-5 pt-3 pb-4">
           <div className="flex items-baseline gap-3">
             <AnimatedNumber
-              value={data.price}
-              cacheKey={`stock:${data.yahooSymbol || data.symbol}`}
+              value={shown.price}
+              cacheKey={`stock:${shown.yahooSymbol || shown.symbol}`}
               format={v => formatMoneyINR(v)}
-              className="font-mono text-[32px] font-bold tracking-tight text-foreground"
+              className={`font-mono text-[32px] font-bold tracking-tight text-foreground transition-opacity duration-200 ${data ? '' : 'opacity-60'}`}
             />
           </div>
           <div className="flex items-center gap-2 mt-1" data-detail-change>
-            <span className={`flex items-center gap-0.5 text-sm font-mono font-semibold ${isUp ? 'text-gain' : 'text-loss'}`}>
-              {isUp ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
+            <span className={`flex items-center gap-0.5 text-sm font-mono font-semibold ${headerChange === null ? 'text-muted-foreground' : isUp ? 'text-gain' : 'text-loss'}`}>
+              {headerChange === null ? null : isUp ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
               <AnimatedNumber
                 value={headerChange ?? 0}
                 format={v => headerChange === null ? '—' : `${v >= 0 ? '+' : ''}${formatMoneyINR(v)}`}
@@ -1076,7 +1049,7 @@ export default function StockDetailPage() {
               />
             </span>
             <span className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-full ${
-              isUp ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'
+              headerChangePct === null ? 'bg-muted/40 text-muted-foreground' : isUp ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'
             }`}>
               <AnimatedNumber
                 value={headerChangePct ?? 0}
@@ -1093,16 +1066,16 @@ export default function StockDetailPage() {
 
         {/* Candlestick Chart with Indicators */}
         <StockChart
-          livePrice={data.price}
-          loading={chartLoading}
+          livePrice={shown.price}
+          loading={chartLoading || (loading && !data)}
           error={errorText}
           onRetry={() => { void fetchData(chartTf); }}
           candles={chartCandles}
           timeframe={chartTf}
           onTimeframeChange={handleTimeframeChange}
           onOpenFullChart={openFullChart}
-          yahooSymbol={data.yahooSymbol}
-          marketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
+          yahooSymbol={shown.yahooSymbol}
+          marketRegion={isIndianSymbol(shown.yahooSymbol) ? 'IN' : 'US'}
         />
 
         {/* Sticky the upstream-style tab bar */}
@@ -1116,57 +1089,57 @@ export default function StockDetailPage() {
           onChange={setActiveTab}
         />
 
-        <div className="pt-3 animate-fade-in" key={activeTab}>
+        {!data ? <div aria-hidden className="mx-4 mt-3 h-40 rounded-2xl bg-card/40 animate-pulse" /> : <div className="pt-3 animate-fade-in" key={activeTab}>
         {activeTab === 'overview' && (<>
         {/* Price Range — Today + 52-Week bars, collapsible so the overview opens
             on a shorter, calmer surface. Expand to see where the current price
             sits inside each range. */}
-        {((data.dayHigh != null && data.dayLow != null && data.dayHigh > data.dayLow) || (data.high52w != null && data.low52w != null)) && (
+        {((shown.dayHigh != null && shown.dayLow != null && shown.dayHigh > shown.dayLow) || (shown.high52w != null && shown.low52w != null)) && (
           <div className="px-4 pb-3">
             <Accordion type="single" collapsible>
               <SectionAccordionItem value="price-range" icon={Activity} label="Price Range">
-                {data.dayHigh != null && data.dayLow != null && data.dayHigh > data.dayLow && (
+                {shown.dayHigh != null && shown.dayLow != null && shown.dayHigh > shown.dayLow && (
                   <div className="rounded-xl bg-background/40 p-3 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Today's Range</p>
                       <span className="text-[10px] font-mono text-muted-foreground/60">
-                        {(((data.dayHigh - data.dayLow) / data.dayLow) * 100).toFixed(2)}%
+                        {(((shown.dayHigh - shown.dayLow) / shown.dayLow) * 100).toFixed(2)}%
                       </span>
                     </div>
                     <div className="space-y-1.5">
                       <div className="flex justify-between text-[10px] font-mono">
-                        <span className="text-loss">{formatMoneyINR(data.dayLow)}</span>
-                        <span className="text-gain">{formatMoneyINR(data.dayHigh)}</span>
+                        <span className="text-loss">{formatMoneyINR(shown.dayLow)}</span>
+                        <span className="text-gain">{formatMoneyINR(shown.dayHigh)}</span>
                       </div>
                       <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
                         <div
                           className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
-                          style={{ width: `${Math.min(100, Math.max(0, ((data.price - data.dayLow) / (data.dayHigh - data.dayLow)) * 100))}%` }}
+                          style={{ width: `${Math.min(100, Math.max(0, ((shown.price - shown.dayLow) / (shown.dayHigh - shown.dayLow)) * 100))}%` }}
                         />
                         <div
                           className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
-                          style={{ left: `${Math.min(97, Math.max(3, ((data.price - data.dayLow) / (data.dayHigh - data.dayLow)) * 100))}%` }}
+                          style={{ left: `${Math.min(97, Math.max(3, ((shown.price - shown.dayLow) / (shown.dayHigh - shown.dayLow)) * 100))}%` }}
                         />
                       </div>
                     </div>
                   </div>
                 )}
-                {data.high52w != null && data.low52w != null && (
+                {shown.high52w != null && shown.low52w != null && (
                   <div className="rounded-xl bg-background/40 p-3 space-y-2.5">
                     <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">52-Week Range</p>
                     <div className="space-y-1.5">
                       <div className="flex justify-between text-[10px] font-mono text-muted-foreground/60">
-                        <span>{formatMoneyINR(data.low52w)}</span>
-                        <span>{formatMoneyINR(data.high52w)}</span>
+                        <span>{formatMoneyINR(shown.low52w)}</span>
+                        <span>{formatMoneyINR(shown.high52w)}</span>
                       </div>
                       <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
                         <div
                           className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
-                          style={{ width: `${Math.min(100, Math.max(0, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%` }}
+                          style={{ width: `${Math.min(100, Math.max(0, ((shown.price - shown.low52w) / (shown.high52w - shown.low52w)) * 100))}%` }}
                         />
                         <div
                           className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
-                          style={{ left: `${Math.min(97, Math.max(3, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%` }}
+                          style={{ left: `${Math.min(97, Math.max(3, ((shown.price - shown.low52w) / (shown.high52w - shown.low52w)) * 100))}%` }}
                         />
                       </div>
                     </div>
@@ -1180,23 +1153,23 @@ export default function StockDetailPage() {
         {/* Market Depth + OHLC tile + per-stock note (ZeroStake sheet parity).
             Shared with the Watchlist row expansion so the UX stays consistent. */}
         <div className="px-4 pb-4">
-          <WatchlistExpandedCard symbol={data.yahooSymbol || data.symbol} isIndex={(data.yahooSymbol || '').startsWith('^')} />
+          <WatchlistExpandedCard symbol={shown.yahooSymbol || shown.symbol} isIndex={(shown.yahooSymbol || '').startsWith('^')} />
         </div>
 
         {/* Sector / Industry */}
-        {(data.sector || data.industry) && (
+        {(shown.sector || shown.industry) && (
           <div className="px-4 pb-4">
             <div className="rounded-2xl bg-card/40 p-4 space-y-2">
-              {data.sector && (
+              {shown.sector && (
                 <div className="flex justify-between">
                   <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Sector</span>
-                  <span className="text-xs font-semibold text-foreground/80">{data.sector}</span>
+                  <span className="text-xs font-semibold text-foreground/80">{shown.sector}</span>
                 </div>
               )}
-              {data.industry && (
+              {shown.industry && (
                 <div className="flex justify-between">
                   <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Industry</span>
-                  <span className="text-xs font-semibold text-foreground/80">{data.industry}</span>
+                  <span className="text-xs font-semibold text-foreground/80">{shown.industry}</span>
                 </div>
               )}
             </div>
@@ -1212,30 +1185,30 @@ export default function StockDetailPage() {
         <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20 space-y-2.5">
           <Accordion type="multiple" className="space-y-2.5">
             {/* Company Overview — About + CEO/Founded/HQ/Parent/ISIN/Website */}
-            {(data.about || data.ceo || data.managingDirector || data.foundedYear || data.headquarters || data.website || data.isin || data.parentCompany) && (
+            {(shown.about || shown.ceo || shown.managingDirector || shown.foundedYear || shown.headquarters || shown.website || shown.isin || shown.parentCompany) && (
               <SectionAccordionItem value="overview" icon={Building2} label="Company Overview">
-                {data.about && (
+                {shown.about && (
                   <div className="rounded-xl bg-background/40 p-3">
-                    <AboutParagraph text={data.about} />
+                    <AboutParagraph text={shown.about} />
                   </div>
                 )}
-                {(data.ceo || data.managingDirector || data.foundedYear || data.headquarters || data.website || data.isin || data.parentCompany) && (
+                {(shown.ceo || shown.managingDirector || shown.foundedYear || shown.headquarters || shown.website || shown.isin || shown.parentCompany) && (
                   <div className="rounded-xl bg-background/40 p-3 space-y-2.5">
-                    {data.ceo && <InfoRow label="CEO" value={data.ceo} />}
-                    {data.managingDirector && data.managingDirector !== data.ceo && <InfoRow label="Managing Director" value={data.managingDirector} />}
-                    {data.foundedYear && <InfoRow label="Founded" value={String(data.foundedYear)} />}
-                    {data.headquarters && <InfoRow label="Headquarters" value={data.headquarters} />}
-                    {data.parentCompany && <InfoRow label="Parent" value={data.parentCompany} />}
-                    {data.isin && <InfoRow label="ISIN" value={data.isin} mono />}
-                    {data.website && (
+                    {shown.ceo && <InfoRow label="CEO" value={shown.ceo} />}
+                    {shown.managingDirector && shown.managingDirector !== shown.ceo && <InfoRow label="Managing Director" value={shown.managingDirector} />}
+                    {shown.foundedYear && <InfoRow label="Founded" value={String(shown.foundedYear)} />}
+                    {shown.headquarters && <InfoRow label="Headquarters" value={shown.headquarters} />}
+                    {shown.parentCompany && <InfoRow label="Parent" value={shown.parentCompany} />}
+                    {shown.isin && <InfoRow label="ISIN" value={shown.isin} mono />}
+                    {shown.website && (
                       <div className="flex justify-between items-center gap-3">
                         <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Website</span>
                         <a
-                          href={data.website.startsWith('http') ? data.website : `https://${data.website}`}
+                          href={shown.website.startsWith('http') ? shown.website : `https://${shown.website}`}
                           target="_blank" rel="noopener noreferrer"
                           className="text-xs font-semibold text-primary truncate max-w-[60%]"
                         >
-                          {data.website.replace(/^https?:\/\//, '')}
+                          {shown.website.replace(/^https?:\/\//, '')}
                         </a>
                       </div>
                     )}
@@ -1256,39 +1229,39 @@ export default function StockDetailPage() {
             )}
 
             {/* Price Data — day OHLC + 52W range */}
-            {(data.dayOpen != null || data.dayHigh != null || data.dayLow != null || data.dayPrevClose != null || data.high52w != null) && (
+            {(shown.dayOpen != null || shown.dayHigh != null || shown.dayLow != null || shown.dayPrevClose != null || shown.high52w != null) && (
               <SectionAccordionItem value="price-data" icon={LineChart} label="Price Data">
                 <div className="rounded-xl bg-background/40 p-3 space-y-2.5">
-                  {data.dayOpen != null && <InfoRow label="Open" value={formatMoneyINR(data.dayOpen)} />}
-                  {data.dayHigh != null && <InfoRow label="Day High" value={formatMoneyINR(data.dayHigh)} />}
-                  {data.dayLow != null && <InfoRow label="Day Low" value={formatMoneyINR(data.dayLow)} />}
-                  {data.dayPrevClose != null && <InfoRow label="Prev Close" value={formatMoneyINR(data.dayPrevClose)} />}
-                  {data.high52w != null && <InfoRow label="52W High" value={formatMoneyINR(data.high52w)} />}
-                  {data.low52w != null && <InfoRow label="52W Low" value={formatMoneyINR(data.low52w)} />}
-                  {data.volume != null && <InfoRow label="Volume" value={data.volume.toLocaleString('en-IN')} />}
+                  {shown.dayOpen != null && <InfoRow label="Open" value={formatMoneyINR(shown.dayOpen)} />}
+                  {shown.dayHigh != null && <InfoRow label="Day High" value={formatMoneyINR(shown.dayHigh)} />}
+                  {shown.dayLow != null && <InfoRow label="Day Low" value={formatMoneyINR(shown.dayLow)} />}
+                  {shown.dayPrevClose != null && <InfoRow label="Prev Close" value={formatMoneyINR(shown.dayPrevClose)} />}
+                  {shown.high52w != null && <InfoRow label="52W High" value={formatMoneyINR(shown.high52w)} />}
+                  {shown.low52w != null && <InfoRow label="52W Low" value={formatMoneyINR(shown.low52w)} />}
+                  {shown.volume != null && <InfoRow label="Volume" value={shown.volume.toLocaleString('en-IN')} />}
                 </div>
               </SectionAccordionItem>
             )}
 
             {/* Financials */}
-            {(data.peRatio != null || data.eps != null || data.marketCap != null || data.revenue != null || data.dividendYield != null) && (
+            {(shown.peRatio != null || shown.eps != null || shown.marketCap != null || shown.revenue != null || shown.dividendYield != null) && (
               <SectionAccordionItem value="financials" icon={Landmark} label="Financials">
                 <div className="rounded-xl bg-background/40 p-3 space-y-2.5">
-                  {data.marketCap != null && <InfoRow label="Market Cap" value={formatMoneyINR(data.marketCap)} />}
-                  {data.peRatio != null && <InfoRow label="P/E Ratio" value={data.peRatio.toFixed(2)} />}
-                  {data.eps != null && <InfoRow label="EPS (TTM)" value={formatMoneyINR(data.eps)} />}
-                  {data.revenue != null && <InfoRow label="Revenue" value={formatMoneyINR(data.revenue)} />}
-                  {data.dividendYield != null && <InfoRow label="Dividend Yield" value={`${(data.dividendYield * 100).toFixed(2)}%`} />}
+                  {shown.marketCap != null && <InfoRow label="Market Cap" value={formatMoneyINR(shown.marketCap)} />}
+                  {shown.peRatio != null && <InfoRow label="P/E Ratio" value={shown.peRatio.toFixed(2)} />}
+                  {shown.eps != null && <InfoRow label="EPS (TTM)" value={formatMoneyINR(shown.eps)} />}
+                  {shown.revenue != null && <InfoRow label="Revenue" value={formatMoneyINR(shown.revenue)} />}
+                  {shown.dividendYield != null && <InfoRow label="Dividend Yield" value={`${(shown.dividendYield * 100).toFixed(2)}%`} />}
                 </div>
               </SectionAccordionItem>
             )}
 
             {/* Shareholding Pattern */}
-            {data.shareholding && data.shareholding.length > 0 && (
+            {shown.shareholding && shown.shareholding.length > 0 && (
               <SectionAccordionItem value="shareholding" icon={PieChartIcon} label="Shareholding Pattern">
                 <div className="rounded-xl bg-background/40 p-3 space-y-4">
                   <ShareholdingLegend />
-                  {data.shareholding.slice(0, 5).map((row) => (
+                  {shown.shareholding.slice(0, 5).map((row) => (
                     <ShareholdingBar key={row.quarter} row={row} />
                   ))}
                 </div>
@@ -1377,9 +1350,9 @@ export default function StockDetailPage() {
         {activeTab === 'technicals' && (
           <div className="px-4 pb-5 space-y-4">
             <StockDetailTechnicals
-              yahooSymbol={data.yahooSymbol}
+              yahooSymbol={shown.yahooSymbol}
               timeframe={TF_MAP[chartTf] || 'SD_1D'}
-              marketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
+              marketRegion={isIndianSymbol(shown.yahooSymbol) ? 'IN' : 'US'}
               lastCandle={chartCandles[chartCandles.length - 1]}
               adSlot={<NativeAdSlot placement="stock_technicals" />}
             />
@@ -1389,20 +1362,20 @@ export default function StockDetailPage() {
 
         {activeTab === 'ai' && (
           <div className="px-4 pb-5 space-y-4">
-            <AISignals symbol={data.symbol} yahooSymbol={data.yahooSymbol} timeframe={TF_MAP[chartTf] || 'SD_1D'} guidedTour={isGuidedTourStep} />
+            <AISignals symbol={shown.symbol} yahooSymbol={shown.yahooSymbol} timeframe={TF_MAP[chartTf] || 'SD_1D'} guidedTour={isGuidedTourStep} />
             <NativeAdSlot placement="ai_insight_stock" />
           </div>
         )}
 
-        <DiscoverMoreStocks currentSymbol={data.yahooSymbol} currentSector={data.sector} />
-        </div>
+        <DiscoverMoreStocks currentSymbol={shown.yahooSymbol} currentSector={shown.sector} />
+        </div>}
       </div>
 
       {/* Sticky Bottom Actions — hidden for untradeable assets (indices, metals) */}
-      {!isUntradeable(data.symbol, data.yahooSymbol) && (
+      {!isUntradeable(shown.symbol, shown.yahooSymbol) && (
         <div data-ad-safe-zone className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
-          <div className={`grid gap-2.5 p-3.5 max-w-md mx-auto lg:max-w-none lg:mx-0 lg:px-4 ${METAL_SYMBOLS.has((data.yahooSymbol || '').toUpperCase()) ? 'grid-cols-2 lg:grid-cols-2' : 'grid-cols-[0.72fr_1fr_1fr] lg:grid-cols-3'}`}>
-            {!METAL_SYMBOLS.has((data.yahooSymbol || '').toUpperCase()) && (
+          <div className={`grid gap-2.5 p-3.5 max-w-md mx-auto lg:max-w-none lg:mx-0 lg:px-4 ${METAL_SYMBOLS.has((shown.yahooSymbol || '').toUpperCase()) ? 'grid-cols-2 lg:grid-cols-2' : 'grid-cols-[0.72fr_1fr_1fr] lg:grid-cols-3'}`}>
+            {!METAL_SYMBOLS.has((shown.yahooSymbol || '').toUpperCase()) && (
               <button
                 onClick={() => setSipOpen(true)}
                 className="h-[52px] lg:h-14 px-4 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-1.5 bg-gradient-to-r from-primary to-blue-500 text-white shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
@@ -1433,18 +1406,20 @@ export default function StockDetailPage() {
         open={tradeSheet.open}
         onClose={() => setTradeSheet({ ...tradeSheet, open: false })}
         side={tradeSheet.side}
-        symbol={data.symbol}
-        yahooSymbol={data.yahooSymbol}
-        price={data.price}
-        stockName={data.name}
+        symbol={shown.symbol}
+        yahooSymbol={shown.yahooSymbol}
+        price={data?.price ?? 0}
+        stockName={shown.name}
       />
 
       <SipCreateModal
         open={sipOpen}
         onClose={() => setSipOpen(false)}
         defaultAssetType="stock"
-        defaultSymbol={data.symbol}
-        defaultMarketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
+        defaultSymbol={shown.symbol}
+        name={shown.name}
+        priceInr={data?.price}
+        defaultMarketRegion={isIndianSymbol(shown.yahooSymbol) ? 'IN' : 'US'}
       />
     </div>
   );

@@ -5,7 +5,7 @@ import { buildLiveChain } from '@/lib/fno/chainRows';
 import { fetchFullChain, priceFrontContract, useOverdue } from '@/lib/fno/liveChain';
 import { activeColumns, chainPrefsStore, DEFAULT_CHAIN_PREFS, moveColumn, parseChainPrefs } from '@/lib/fno/chainPrefs';
 import { columnCell, isThin, ltpCell, short, type CellContext } from '@/lib/fno/chainCells';
-import { filterSymbols } from '@/lib/fno/chainSymbols';
+import { listSymbols } from '@/lib/fno/chainSymbols';
 import { fnoContractCode } from '@/lib/fno/contractCode';
 import { basketRequired, useFnoBasket, type BasketLeg } from '@/lib/fno/basket';
 import { sessionOpenFor } from '@/lib/fno/session';
@@ -168,10 +168,10 @@ describe('contracts, symbols and sessions', () => {
     const nifty = findInstrument('NIFTY')!;
     expect([isMonthlyExpiry(nifty, ''), isMonthlyExpiry(nifty, '2026-99-99'), isMonthlyExpiry(nifty, EXPIRY)]).toEqual([false, false, true]);
   });
-  it('ranks an exact symbol first and keeps favourites in their own order', () => {
-    const opts = { filter: 'all' as const, favourites: ['TCS', 'NIFTY'], recents: [] };
-    expect(filterSymbols(FNO_INSTRUMENTS, { ...opts, query: 'nifty' })[0].symbol).toBe('NIFTY');
-    expect(filterSymbols(FNO_INSTRUMENTS, { ...opts, query: '', filter: 'favourites' }).map(i => i.symbol)).toEqual(['TCS', 'NIFTY']);
+  it('lists favourites in their own order and groups by kind', () => {
+    const opts = { favourites: ['TCS', 'NIFTY'], recents: [] };
+    expect(listSymbols(FNO_INSTRUMENTS, { ...opts, filter: 'favourites' }).map(i => i.symbol)).toEqual(['TCS', 'NIFTY']);
+    expect(listSymbols(FNO_INSTRUMENTS, { ...opts, filter: 'commodity' }).every(i => i.exchange === 'MCX')).toBe(true);
   });
   it('treats commodities as open in the evening, after the stock market has shut', () => {
     const evening = Date.parse('2026-12-23T19:00:00+05:30');
@@ -184,12 +184,12 @@ describe('basket', () => {
   const leg = (patch: Partial<BasketLeg> = {}): BasketLeg => ({ id: 'a', symbol: 'NIFTY', expiry: EXPIRY, kind: 'option', optionType: 'CE', strike: 25500, side: 'buy', lots: 1, orderType: 'market', validity: 'DAY', snapPrice: 100, ...patch });
   it('adds a lot to a leg already in a full basket', () => {
     const store = useFnoBasket.getState();
-    store.clear();
+    store.setLegs([]);
     for (const strike of [25400, 25500, 25600]) store.addLeg(leg({ strike }));
     expect(store.addLeg(leg({ strike: 25700 })).ok).toBe(false);
     expect(store.addLeg(leg({ strike: 25500 })).ok).toBe(true);
-    expect(useFnoBasket.getState().legs.map(l => l.lots)).toEqual([1, 2, 1]);
-    store.clear();
+    expect((useFnoBasket.getState().legs as BasketLeg[]).map(l => l.lots)).toEqual([1, 2, 1]);
+    store.setLegs([]);
   });
   it('costs a bought option its premium and never shows an unknown margin as zero', () => {
     expect(basketRequired([leg()], new Map(), () => null)).toBe(6500);

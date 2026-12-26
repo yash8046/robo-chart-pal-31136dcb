@@ -55,6 +55,7 @@ export function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: (
       price: stock.price,
       change: stock.change,
       changeAmount: stock.changeAmount,
+      currency: stock.currency === '$' ? 'USD' : 'INR',
     });
   }
   const resolved: StockGridItem = cached

@@ -8,7 +8,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { formatCashINR } from '@/lib/exchangeRate';
-import { isMarketOpenNow, type SipMarketRegion } from '@/lib/sipSchedule';
+import { PLAN_LIMITS, useSubscription } from '@/hooks/useSubscription';
+import { sipMayRunNow } from '../../supabase/functions/_shared/market/sipRun';
 
 /**
  * Keep SIP-related caches fresh after the server-side `sip-cron` allocates
@@ -144,8 +145,16 @@ export function useSipHoldings() {
   });
 }
 
+/** What the user reads when a SIP could not be created. The database answers with a sentence of its own. */
+export function sipErrorText(message: string, maxSips: number): string {
+  if (/plan limit/i.test(message)) return `Your plan allows ${maxSips} active SIPs. Stop one or choose a higher plan.`;
+  if (/not authenticated/i.test(message)) return 'Sign in to start a SIP.';
+  return message;
+}
+
 export function useCreateSip() {
   const { user } = useAuth();
+  const { plan: tier } = useSubscription();
   const qc = useQueryClient();
   const { trackFeatureUse } = useGamificationContext();
 
@@ -181,18 +190,8 @@ export function useCreateSip() {
       }).select().single();
       if (error) throw error;
 
-      // Decide whether to fire sip-cron immediately.
-      //   • crypto: 24×7, so any new SIP runs now
-      //   • stock: run now if its exchange is currently open OR the chosen
-      //     run time is already due (within 30s).
-      // Previously we only ran when nextRunAt <= now+30s, which caused
-      // every market-hours SIP to wait for the next scheduled cron tick
-      // (could be up to an hour later) and the UI to say "queued".
-      const region: SipMarketRegion = (plan.strategy || '').includes('market:US') ? 'US' : 'IN';
-      const runNow =
-        plan.asset_type === 'crypto' ||
-        isMarketOpenNow(region) ||
-        new Date(nextRunAt).getTime() <= Date.now() + 30_000;
+      // Only a plan that starts today buys at once; the popup has set its date to this moment then.
+      const runNow = sipMayRunNow({ next_run_at: nextRunAt }, Date.now());
 
       let execData: any = null;
       let immediateRan = false;
@@ -266,7 +265,7 @@ export function useCreateSip() {
       qc.invalidateQueries({ queryKey: ['sip-holdings'] });
       qc.invalidateQueries({ queryKey: ['portfolio-balance'] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(sipErrorText(e.message, PLAN_LIMITS[tier].maxSips)),
   });
 }
 

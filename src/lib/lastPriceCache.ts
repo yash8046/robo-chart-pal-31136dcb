@@ -27,11 +27,11 @@ function safeParse(raw: string | null): Entry | null {
   return null;
 }
 
-export function getLastPrice(cacheKey: string): number | null {
+export function getLastPrice(cacheKey: string, maxAge = MAX_AGE_MS): number | null {
   if (!cacheKey || typeof window === 'undefined') return null;
   const entry = safeParse(localStorage.getItem(KEY_PREFIX + cacheKey));
   if (!entry) return null;
-  if (Date.now() - entry.t > MAX_AGE_MS) return null;
+  if (Date.now() - entry.t > maxAge) return null;
   return entry.v;
 }
 
@@ -54,20 +54,23 @@ export interface CachedQuote {
   price: number;
   change: number;
   changeAmount?: number;
+  /** Currency of the price. Missing in entries of older versions. */
+  currency?: 'INR' | 'USD';
 }
 
-export function getLastQuote(cacheKey: string): CachedQuote | null {
+export function getLastQuote(cacheKey: string, maxAge = MAX_AGE_MS): CachedQuote | null {
   if (!cacheKey || typeof window === 'undefined') return null;
   try {
     const raw = localStorage.getItem(QUOTE_PREFIX + cacheKey);
     if (!raw) return null;
     const obj = JSON.parse(raw);
     if (typeof obj?.p !== 'number' || !Number.isFinite(obj.p) || obj.p <= 0) return null;
-    if (typeof obj?.t !== 'number' || Date.now() - obj.t > MAX_AGE_MS) return null;
+    if (typeof obj?.t !== 'number' || Date.now() - obj.t > maxAge) return null;
     return {
       price: obj.p,
       change: Number.isFinite(obj.c) ? obj.c : 0,
       changeAmount: Number.isFinite(obj.a) ? obj.a : undefined,
+      currency: obj.u === 'INR' || obj.u === 'USD' ? obj.u : undefined,
     };
   } catch {
     return null;
@@ -80,7 +83,7 @@ export function setLastQuote(cacheKey: string, quote: CachedQuote): void {
   try {
     localStorage.setItem(
       QUOTE_PREFIX + cacheKey,
-      JSON.stringify({ p: quote.price, c: quote.change, a: quote.changeAmount, t: Date.now() }),
+      JSON.stringify({ p: quote.price, c: quote.change, a: quote.changeAmount, u: quote.currency, t: Date.now() }),
     );
   } catch {}
 }

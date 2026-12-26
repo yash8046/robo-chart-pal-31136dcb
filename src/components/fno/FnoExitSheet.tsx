@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { InstrumentLogo } from '@/components/fno/ContractLogo';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { fmtExpiry, inr } from '@/lib/fno/api';
@@ -34,7 +35,7 @@ export default function FnoExitSheet({ position, view, open, busy, onOpenChange,
       <SheetContent side="bottom" overlayClassName="z-[205]" className="z-[210] mx-auto max-h-[86dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border-x border-border/60 px-5 pb-[calc(var(--app-safe-area-inset-bottom)+20px)] pt-6">
         {position && <>
           <SheetHeader className="pr-10 text-left">
-            <SheetTitle className="text-lg leading-tight">Exit {positionName(position)}</SheetTitle>
+            <SheetTitle className="flex items-center gap-2 text-lg leading-tight"><InstrumentLogo symbol={position.instrument} size="xs" /><span>Exit {positionName(position)}</span></SheetTitle>
             <SheetDescription>{single ? `You hold ${lotsText(held)} ${single.side === 'buy' ? 'bought' : 'sold'}` : `All ${position.legs.length} legs close together`} · {fmtExpiry(position.expiry)}</SheetDescription>
           </SheetHeader>
 

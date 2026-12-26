@@ -22,7 +22,7 @@ import {
 import ChartOverlay from '@/components/ChartOverlay';
 import type { DrawingLine, DrawingMode } from '@/components/ChartDrawingTools';
 import type { IndicatorConfig } from '@/hooks/useChartIndicators';
-import { syncIndicators } from '@/lib/chartIndicatorRenderer';
+import { syncIndicators, type IndicatorSeriesMap } from '@/lib/chartIndicatorRenderer';
 import { getActiveCurrency, getCachedUsdToInrRate, subscribeToCurrency, subscribeToRate } from '@/lib/exchangeRate';
 import FnoChartAnnotations, { type ChartPositionLine, type LimitOrderLine } from './FnoChartAnnotations';
 import { compactVolume, perBarVolume } from '@/lib/fno/terminalFormat';
@@ -33,7 +33,7 @@ import { chartSettings, volumeColor } from '@/lib/chartSettings';
 import { priceSeriesOptions } from '@/lib/chartTypes';
 import ReplayChart, {
   type ChartFill,
-  type ChartPosition,
+  type ReplayMarks,
 } from '@/components/replay/ReplayChart';
 import type {
   ReplayBar,
@@ -84,7 +84,6 @@ interface CommonProps {
   onFinishDrawing?: () => void;
   onRemoveDrawing?: (id: string) => void;
   onUpdateDrawing?: (id: string, updates: Partial<DrawingLine>) => void;
-  onCommitDragUndo?: (snapshot: DrawingLine[]) => void;
   magnetMode?: boolean;
   /** Open limit / AMO orders to render as horizontal price lines on the
    *  chart — ZeroStake-style. Each line is draggable (vertical drag on the
@@ -109,9 +108,7 @@ interface ReplayProps extends CommonProps {
   timestamp: number;
   userId: string;
   advanced: boolean;
-  positions?: ChartPosition[];
-  pnl?: number | null;
-  netLots?: number;
+  marks: ReplayMarks;
   fills?: ChartFill[];
   contextBars?: ReplayBar[];
 }
@@ -174,9 +171,7 @@ export default function FnoTerminalChart(props: FnoTerminalChartProps) {
         timeframe={props.dataset.intervalSeconds}
         userId={props.userId}
         advanced={props.advanced}
-        positions={props.positions}
-        pnl={props.pnl ?? null}
-        netLots={props.netLots ?? 0}
+        marks={props.marks}
         fills={props.fills}
         contextBars={props.contextBars}
       />
@@ -202,7 +197,6 @@ export default function FnoTerminalChart(props: FnoTerminalChartProps) {
       onFinishDrawing={props.onFinishDrawing}
       onRemoveDrawing={props.onRemoveDrawing}
       onUpdateDrawing={props.onUpdateDrawing}
-      onCommitDragUndo={props.onCommitDragUndo}
       magnetMode={props.magnetMode}
       limitOrderLines={props.limitOrderLines}
       onModifyLimit={props.onModifyLimit}
@@ -236,7 +230,6 @@ function LiveCandleChart({
   onFinishDrawing,
   onRemoveDrawing,
   onUpdateDrawing,
-  onCommitDragUndo,
   magnetMode,
   limitOrderLines,
   onModifyLimit,
@@ -268,7 +261,6 @@ function LiveCandleChart({
   onFinishDrawing?: () => void;
   onRemoveDrawing?: (id: string) => void;
   onUpdateDrawing?: (id: string, updates: Partial<DrawingLine>) => void;
-  onCommitDragUndo?: (snapshot: DrawingLine[]) => void;
   magnetMode?: boolean;
   limitOrderLines?: LimitOrderLine[];
   onModifyLimit?: (orderId: string, newPrice: number) => void;
@@ -287,7 +279,7 @@ function LiveCandleChart({
   // Chart library-driven indicator series, keyed by indicator id.
   // Shared with every other chart via `syncIndicators`, so the F&O terminal
   // benefits from the same renderer the stock/crypto charts use.
-  const indicatorSeriesMap = useRef<Map<string, ISeriesApi<any>[]>>(new Map());
+  const indicatorSeriesMap = useRef<IndicatorSeriesMap>(new Map());
   const { settings, colors } = useChartLook({ chart: api, series: api && candleSeries.current, volume: api && volumeSeries.current, element: container });
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -536,8 +528,8 @@ function LiveCandleChart({
 
   // Reconcile indicator series via the shared renderer so the F&O terminal
   // picks up the whole 581-strong library (price overlays + oscillator panes)
-  // used by TradingChart/CryptoChart. Runs on every candle update so the
-  // lines grow with each new tick.
+  // used by TradingChart/CryptoChart. Runs on every candle update, so the
+  // lines grow with each new tick and follow a changed timeframe.
   useEffect(() => {
     if (!api || !candleSeries.current) return;
     const ohlcv = candles.map((c, i) => ({
@@ -562,8 +554,8 @@ function LiveCandleChart({
   // Tear down indicator series when the chart container itself goes away so
   // we don't leak references across symbol/mode swaps.
   useEffect(() => () => {
-    for (const arr of indicatorSeriesMap.current.values()) {
-      for (const s of arr) { try { api?.removeSeries(s); } catch {} }
+    for (const { lines } of indicatorSeriesMap.current.values()) {
+      for (const { series } of lines) { try { api?.removeSeries(series); } catch {} }
     }
     indicatorSeriesMap.current.clear();
   }, [api]);
@@ -585,11 +577,13 @@ function LiveCandleChart({
   }, [livePrice, candles]);
 
   // Tap on empty chart: the layout uses it to hide or show the order panel.
+  const drawingTap = useRef(0);
   const tapRef = useRef(onChartTap);
   tapRef.current = drawingMode && drawingMode !== 'none' ? undefined : onChartTap;
   useEffect(() => {
     if (!api) return;
-    const onClick = () => tapRef.current?.();
+    // A tap that chose a drawing must not hide the order panel as well.
+    const onClick = () => { if (Date.now() - drawingTap.current > 400) tapRef.current?.(); };
     api.subscribeClick(onClick);
     return () => { try { api.unsubscribeClick(onClick); } catch { /* chart already removed */ } };
   }, [api]);
@@ -629,8 +623,8 @@ function LiveCandleChart({
           onFinishDrawing={onFinishDrawing ?? (() => {})}
           onRemoveDrawing={onRemoveDrawing}
           onUpdateDrawing={onUpdateDrawing}
-          onCommitDragUndo={onCommitDragUndo}
           magnetMode={magnetMode ?? false}
+          usedTap={drawingTap}
           candleData={candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close }))}
         />
       )}

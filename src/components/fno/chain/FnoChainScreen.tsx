@@ -6,13 +6,18 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
+import { InstrumentLogo } from '@/components/fno/ContractLogo';
 import OptionChainTable from '@/components/fno/OptionChainTable';
 import QuickBasketSheet from '@/components/fno/QuickBasketSheet';
 import FnoChainSettingsSheet from '@/components/fno/terminal/FnoChainSettingsSheet';
 import FnoPositions from '@/components/fno/FnoPositions';
 import { FnoExplainButton } from '@/components/fno/FnoAiInsight';
-import { ChainExpirySheet, ChainHelpSheet, ChainSymbolSheet } from './ChainSheets';
+import FnoSearchSheet from '@/components/fno/FnoSearchSheet';
+import { ChainExpirySheet, ChainHelpSheet } from './ChainSheets';
+import type { FnoContractItem } from '@/lib/fno/explore';
 import { addQuickLeg, useFnoBasket } from '@/lib/fno/basket';
+import { basketLegLimit } from '@/lib/fno/basketPolicy';
+import { useSubscription } from '@/hooks/useSubscription';
 import { rememberSymbol } from '@/lib/fno/chainSymbols';
 import type { FnoQuote } from '@/lib/fno/api';
 import type { LiveChainResult } from '@/lib/fno/liveChain';
@@ -34,16 +39,19 @@ interface Props {
   onExpiryChange: (expiry: string) => void;
   liveChain: LiveChainResult;
   onPick: (type: OptionType, strike: number) => void;
+  /** Opens any contract, also of another instrument or expiry. */
+  onInspect: (contract: FnoContractItem) => void;
   tradingKill: boolean;
   aiEnabled: boolean;
 }
 
 type Open = 'settings' | 'symbol' | 'expiry' | 'help' | 'positions' | 'basket' | null;
 
-export default function FnoChainScreen({ symbol, inst, instruments, onSymbolChange, onBack, quote, prevClose, isLoading, unavailableMessage, onRetry, expiry, onExpiryChange, liveChain, onPick, tradingKill, aiEnabled }: Props) {
+export default function FnoChainScreen({ symbol, inst, instruments, onSymbolChange, onBack, quote, prevClose, isLoading, unavailableMessage, onRetry, expiry, onExpiryChange, liveChain, onPick, onInspect, tradingKill, aiEnabled }: Props) {
   const [sheet, setSheet] = useState<Open>(null);
   const [basket, setBasket] = useState(false);
   const legs = useFnoBasket(s => s.legs.length);
+  const maxLegs = basketLegLimit(useSubscription().plan);
   const bind = (name: Exclude<Open, null>) => ({ open: sheet === name, onOpenChange: (open: boolean) => setSheet(open ? name : null) });
 
   // Full-height tool screen: the tab bar and floating assistant step aside, as on the terminal.
@@ -59,9 +67,9 @@ export default function FnoChainScreen({ symbol, inst, instruments, onSymbolChan
   const change = points !== null && prevClose ? (points / prevClose) * 100 : null;
 
   const add = useMemo(() => (type: OptionType, strike: number, side: 'buy' | 'sell', ltp: number) => {
-    const r = addQuickLeg({ symbol, expiry, kind: 'option', optionType: type, strike, side, snapPrice: ltp });
+    const r = addQuickLeg({ symbol, expiry, kind: 'option', optionType: type, strike, side, snapPrice: ltp }, maxLegs);
     if (!r.ok) toast.error(r.reason ?? 'Could not add to basket');
-  }, [symbol, expiry]);
+  }, [symbol, expiry, maxLegs]);
 
   const icon = 'grid h-10 w-10 shrink-0 place-items-center rounded-full border transition-transform active:scale-95';
   const idle = 'border-border/60 bg-foreground/[0.05] text-foreground/80';
@@ -74,6 +82,7 @@ export default function FnoChainScreen({ symbol, inst, instruments, onSymbolChan
         <button type="button" onClick={() => setSheet('settings')} aria-label="Option chain settings" className={cn(icon, idle)}><Settings2 className="h-[18px] w-[18px]" /></button>
         <button type="button" onClick={() => setBasket(b => !b)} aria-pressed={basket} aria-label="Basket buttons" className={cn(icon, basket ? 'border-gain/60 bg-gain/15 text-gain' : idle)}><ShoppingBasket className="h-[18px] w-[18px]" /></button>
         <button type="button" onClick={() => setSheet('symbol')} aria-label={`${inst.name}, change symbol`} className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 px-1">
+          <InstrumentLogo symbol={inst.symbol} size="xs" />
           <span className="truncate text-[17px] font-semibold">{inst.name.replace(' (MCX)', '')}</span>
           <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
         </button>
@@ -125,7 +134,7 @@ export default function FnoChainScreen({ symbol, inst, instruments, onSymbolChan
       )}
 
       <FnoChainSettingsSheet {...bind('settings')} expiry={expiry} onPickExpiry={() => setSheet('expiry')} />
-      <ChainSymbolSheet {...bind('symbol')} instruments={instruments} symbol={symbol} onPick={onSymbolChange} />
+      <FnoSearchSheet {...bind('symbol')} instruments={instruments} symbol={symbol} onSymbol={onSymbolChange} onContract={onInspect} />
       <ChainExpirySheet {...bind('expiry')} expiries={quote?.expiries ?? []} expiry={expiry} inst={inst} onPick={onExpiryChange} />
       <ChainHelpSheet {...bind('help')}>{aiEnabled && expiry && <FnoExplainButton label="Explain this chain" payload={{ mode: 'chain', symbol, expiry }} />}</ChainHelpSheet>
       <QuickBasketSheet {...bind('basket')} />

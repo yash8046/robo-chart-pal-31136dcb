@@ -9,10 +9,9 @@ import {
   useCancelSipSellOrder,
   useSipFifoPreview,
 } from '@/hooks/useSipData';
-import { getMarketStatus } from '@/lib/tradingCalendar';
-import { isMarketOpenNow } from '@/lib/sipSchedule';
+import { detectSipStockMarket, isMarketOpenNow } from '@/lib/sipSchedule';
 import { displayStockSymbol } from '@/lib/displaySymbols';
-import { formatINR } from '@/lib/exchangeRate';
+import { formatINR, getActiveCurrency, getCachedUsdToInrRate } from '@/lib/exchangeRate';
 import { haptics } from '@/lib/haptics';
 
 type Region = 'IN' | 'US' | 'CRYPTO';
@@ -58,15 +57,13 @@ export default function SipSellDialog({
   const cancelOrder = useCancelSipSellOrder();
   const { data: sellOrders } = useSipSellOrders();
 
-  const region: Region =
-    assetType === 'crypto'
-      ? 'CRYPTO'
-      : /\.(NS|BO)$/i.test(symbol)
-        ? 'IN'
-        : 'US';
-
-  const marketOpen =
-    region === 'CRYPTO' ? true : getMarketStatus(region).open && isMarketOpenNow(region);
+  const [limitPriceStr, setLimitPriceStr] = useState('');
+  // SIPs store "RELIANCE" without its exchange ending, and every Indian share was treated as a US one:
+  // it could be sold at once only at night, and was queued during Indian trading hours.
+  const region: Region = assetType === 'crypto' ? 'CRYPTO' : detectSipStockMarket(symbol);
+  const marketOpen = region === 'CRYPTO' || isMarketOpenNow(region);
+  // Prices are typed in the currency on screen and kept in account rupees.
+  const typedPrice = Number(limitPriceStr) * (getActiveCurrency() === 'USD' ? getCachedUsdToInrRate() : 1);
 
   const queuedForThis = useMemo(
     () => (sellOrders || []).filter(o => o.sip_holding_id === holdingId &&
@@ -79,7 +76,6 @@ export default function SipSellDialog({
   const [stage, setStage] = useState<'build' | 'confirm' | 'success'>('build');
   const [unitsStr, setUnitsStr] = useState('');
   const [activePct, setActivePct] = useState<number | null>(null);
-  const [limitPriceStr, setLimitPriceStr] = useState('');
   const [showDetails, setShowDetails] = useState(false);
   const [successInfo, setSuccessInfo] = useState<
     { queued: boolean; qty: number; pnl?: number; proceeds?: number } | null
@@ -103,7 +99,7 @@ export default function SipSellDialog({
   const unitsValid = units > 0 && units <= sellableQty;
   const pickedPrice = marketOpen
     ? marketPriceInr
-    : (Number(limitPriceStr) > 0 ? Number(limitPriceStr) : marketPriceInr);
+    : (typedPrice > 0 ? typedPrice : marketPriceInr);
 
   const { data: fifo, isLoading: fifoLoading } = useSipFifoPreview(
     unitsValid ? holdingId : null,

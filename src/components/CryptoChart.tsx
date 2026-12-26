@@ -11,7 +11,7 @@ import { addPriceSeries, applyPriceData, removePriceSeries, disposePriceSeries, 
 import { useCryptoData } from '@/hooks/useCryptoData';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { formatINR } from '@/lib/exchangeRate';
-import { syncIndicators } from '@/lib/chartIndicatorRenderer';
+import { syncIndicators, type IndicatorSeriesMap } from '@/lib/chartIndicatorRenderer';
 import ChartDrawingTools from '@/components/ChartDrawingTools';
 import ChartOverlay from '@/components/ChartOverlay';
 import PriceAlertPanel from '@/components/PriceAlertPanel';
@@ -221,7 +221,7 @@ export default function CryptoChart({
     setSelectedInterval(value);
   }, [selectedInterval, setSelectedInterval, trackFeatureUse]);
 
-  const { indicators: overlayIndicators, toggleIndicator, removeIndicator, addIndicator, updateIndicatorParams, favorites, recent, toggleFavorite, replaceAll } = useChartIndicators();
+  const { indicators: overlayIndicators, toggleIndicator, removeIndicator, addIndicator, updateIndicatorParams, favorites, recent, toggleFavorite, replaceAll } = useChartIndicators('crypto');
   const currency = useActiveCurrency();
   const priceAlerts = usePriceAlerts({ kind: 'crypto', symbol: selectedPair, rate: currency === 'USD' ? 1 : usdToInr, currency });
   const checkAlerts = priceAlerts.check;
@@ -381,7 +381,7 @@ export default function CryptoChart({
 
   const {
     drawingMode, setDrawingMode: rawSetDrawingMode, drawingModeRef,
-    drawings, addDrawing, removeDrawing, updateDrawing, commitDragUndo, clearAllDrawings, finishDrawing,
+    drawings, addDrawing, removeDrawing, updateDrawing, updateAllDrawings, clearAllDrawings, finishDrawing,
     undo, redo, canUndo, canRedo,
   } = useChartDrawings(selectedPair);
 
@@ -491,7 +491,7 @@ export default function CryptoChart({
   }, [chartType, chartApi]);
 
   // Dynamic indicator series management
-  const indicatorSeriesRef = useRef<Map<string, any[]>>(new Map());
+  const indicatorSeriesRef = useRef<IndicatorSeriesMap>(new Map());
 
   useEffect(() => {
     if (!chartApi || candles.length === 0) return;
@@ -808,7 +808,6 @@ export default function CryptoChart({
               onAddDrawing={addDrawing}
               onRemoveDrawing={removeDrawing}
               onUpdateDrawing={updateDrawing}
-              onCommitDragUndo={commitDragUndo}
               onFinishDrawing={finishDrawing}
               magnetMode={magnetMode}
               candleData={formattedCandlesRef.current}
@@ -827,6 +826,7 @@ export default function CryptoChart({
         setDrawingMode={setDrawingMode}
         drawings={drawings}
         onClearAll={clearAllDrawings}
+        onUpdateAllDrawings={updateAllDrawings}
         onUndo={undo}
         onRedo={redo}
         canUndo={canUndo}
@@ -1118,7 +1118,6 @@ export default function CryptoChart({
                 onAddDrawing={addDrawing}
                 onRemoveDrawing={removeDrawing}
                 onUpdateDrawing={updateDrawing}
-                onCommitDragUndo={commitDragUndo}
                 onFinishDrawing={finishDrawing}
                 magnetMode={magnetMode}
                 candleData={formattedCandlesRef.current}

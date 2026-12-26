@@ -92,3 +92,18 @@ describe('themed Android launch artwork', () => {
     expect(readFileSync('src/pages/BacktestPage.tsx', 'utf8').match(/placement="backtest_custom"/g)).toHaveLength(1);
   });
 });
+
+describe('App Open ad at a cold start', () => {
+  const source = readFileSync('android/app/src/main/java/com/algo/insight/AppOpenAdManager.java', 'utf8');
+
+  it('keeps the start-up chance until an ad has really arrived', () => {
+    const body = source.slice(source.indexOf('private void maybeShowOnColdStart()'), source.indexOf('// ─── Process lifecycle'));
+    const waits = body.indexOf('if (!isAdAvailable()) return;');
+    expect(waits).toBeGreaterThan(-1);
+    expect(waits).toBeLessThan(body.lastIndexOf('coldStartHandled = true;'));
+  });
+
+  it('may load before the WebView has sent the ad settings, but not show', () => {
+    expect(source).toContain('!startupAutoShowEnabled && !resumeAutoShowEnabled && !policyOnLastTime');
+  });
+});

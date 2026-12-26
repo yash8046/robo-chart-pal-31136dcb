@@ -1,4 +1,6 @@
 import { US_STOCK_SET } from '@/data/usStockUniverse';
+import { knownListing } from '@/lib/symbolDirectory';
+import { isStockSessionOpen, startOfDayUtcInZone, targetDateToRunAt as stockRunAt } from '../../supabase/functions/_shared/tradingCalendar';
 
 export type SipMarketRegion = 'IN' | 'US';
 export type SipAssetType = 'stock' | 'crypto';
@@ -7,36 +9,6 @@ const MARKET_ZONE: Record<SipMarketRegion, string> = {
   IN: 'Asia/Kolkata',
   US: 'America/New_York',
 };
-
-const NSE_HOLIDAYS = new Set([
-  '2025-02-26', '2025-03-14', '2025-03-31', '2025-04-10', '2025-04-14', '2025-04-18', '2025-05-01',
-  '2025-08-15', '2025-08-27', '2025-10-02', '2025-10-21', '2025-10-22', '2025-11-05', '2025-12-25',
-  // 2026 — NSE circular NSE/CMTR/71775 (Dec 12, 2025).
-  '2026-01-26', '2026-03-03', '2026-03-26', '2026-03-31', '2026-04-03', '2026-04-14',
-  '2026-05-01', '2026-05-28', '2026-06-26', '2026-09-14', '2026-10-02', '2026-10-20',
-  '2026-11-10', '2026-11-24', '2026-12-25',
-  // 2027 — provisional until the official NSE circular; weekend dates omitted.
-  '2027-01-26', '2027-03-10', '2027-03-22', '2027-03-26', '2027-04-14', '2027-04-15',
-  '2027-04-19', '2027-05-17', '2027-06-15', '2027-10-29',
-]);
-
-const NYSE_HOLIDAYS = new Set([
-  '2025-01-01', '2025-01-20', '2025-02-17', '2025-04-18', '2025-05-26', '2025-06-19', '2025-07-04',
-  '2025-09-01', '2025-11-27', '2025-12-25',
-  '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03',
-  '2026-09-07', '2026-11-26', '2026-12-25',
-  // 2027 & 2028 — official NYSE Group calendar.
-  '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18',
-  '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
-  '2028-01-17', '2028-02-21', '2028-04-14', '2028-05-29', '2028-06-19', '2028-07-04',
-  '2028-09-04', '2028-11-23', '2028-12-25',
-]);
-
-function ymdInZone(ts: number, zone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(new Date(ts));
-}
 
 function partsInZone(ts: number, zone: string) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -55,60 +27,16 @@ function partsInZone(ts: number, zone: string) {
   };
 }
 
-export function startOfDayUtcInZone(year: number, month0: number, day: number, zone: string): number {
-  const noonUtc = Date.UTC(year, month0, day, 12, 0, 0);
-  const p = partsInZone(noonUtc, zone);
-  return noonUtc - (p.hour * 60 + p.minute) * 60_000;
-}
-
-export function isTradingDay(ts: number, region: SipMarketRegion): boolean {
-  const zone = MARKET_ZONE[region];
-  const p = partsInZone(ts, zone);
-  if (p.weekday === 'Sat' || p.weekday === 'Sun') return false;
-  const holidays = region === 'IN' ? NSE_HOLIDAYS : NYSE_HOLIDAYS;
-  return !holidays.has(ymdInZone(ts, zone));
-}
-
-export function getNextTradingDay(ts: number, region: SipMarketRegion): number {
-  let t = ts;
-  for (let i = 0; i < 30; i += 1) {
-    if (isTradingDay(t, region)) return t;
-    t += 86_400_000;
-  }
-  return ts;
-}
-
+/** Shares run on the first trading day from the target on, at the time sip-cron uses; coins at 9:30 of the user's day. */
 export function targetDateToRunAt(targetYmd: string, assetType: SipAssetType, region: SipMarketRegion, cryptoZone = 'Asia/Kolkata'): Date {
-  const zone = assetType === 'crypto' ? cryptoZone : MARKET_ZONE[region];
+  if (assetType === 'stock') return new Date(stockRunAt(targetYmd, 'stock', region));
   const [y, m, d] = targetYmd.split('-').map(Number);
-  const localMidnight = startOfDayUtcInZone(y, m - 1, d, zone);
-  const execOffsetHours = assetType !== 'stock' ? 9.5 : region === 'US' ? 10 : 9.5;
-
-  if (assetType !== 'stock') {
-    return new Date(localMidnight + execOffsetHours * 3_600_000);
-  }
-
-  const tradingMidnight = getNextTradingDay(localMidnight, region);
-  const [ty, tm, td] = ymdInZone(tradingMidnight, MARKET_ZONE[region]).split('-').map(Number);
-  const cleanMidnight = startOfDayUtcInZone(ty, tm - 1, td, MARKET_ZONE[region]);
-  return new Date(cleanMidnight + execOffsetHours * 3_600_000);
+  return new Date(startOfDayUtcInZone(y, m - 1, d, cryptoZone) + 9.5 * 3_600_000);
 }
 
-// Mon-Fri trading-day check in a given IANA zone (no holiday calendar — those
-// shifts happen later in targetDateToRunAt via getNextTradingDay).
-function isWeekdayInZone(ts: number, zone: string): boolean {
-  const wd = partsInZone(ts, zone).weekday;
-  return wd !== 'Sat' && wd !== 'Sun';
-}
-
+/** The exchange trades at this moment. Holidays, half days and special sessions come from the shared calendar. */
 export function isMarketOpenNow(region: SipMarketRegion, now: Date = new Date()): boolean {
-  const zone = MARKET_ZONE[region];
-  const p = partsInZone(now.getTime(), zone);
-  if (p.weekday === 'Sat' || p.weekday === 'Sun') return false;
-  const minutes = p.hour * 60 + p.minute;
-  return region === 'IN'
-    ? minutes >= 9 * 60 + 15 && minutes <= 15 * 60 + 30
-    : minutes >= 9 * 60 + 30 && minutes <= 16 * 60;
+  return isStockSessionOpen(now.getTime(), region);
 }
 
 export function computeNextSipExecution(input: {
@@ -162,17 +90,21 @@ export function computeNextSipExecution(input: {
 
   return { targetYmd, runAt };
 }
-// unused isWeekdayInZone kept off — referenced by future holiday logic
-void isWeekdayInZone;
-
 
 export function detectSipStockMarket(symbol: string, explicitMarket?: SipMarketRegion, accountDefault: SipMarketRegion = 'IN'): SipMarketRegion {
   if (explicitMarket) return explicitMarket;
   const s = symbol.toUpperCase().trim();
   if (/\.(NS|BO)$/i.test(s)) return 'IN';
-  const bare = s.replace(/\.(NS|BO)$/i, '');
-  if (US_STOCK_SET.has(bare)) return 'US';
-  return accountDefault;
+  // The stock list knows it; the look of a ticker does not (TCS is as short as a US symbol).
+  const listed = knownListing(s)?.yahooSymbol;
+  if (listed) return /\.(NS|BO)$/i.test(listed) ? 'IN' : 'US';
+  return US_STOCK_SET.has(s) ? 'US' : accountDefault;
+}
+
+/** The coin as the exchange lists it. "BTC" and "BTCUSDT" used to become two separate holdings. */
+export function sipCoin(symbol: string): string {
+  const s = symbol.toUpperCase().trim();
+  return !s || s.endsWith('USDT') ? s : `${s}USDT`;
 }
 
 export function getTimeZoneShortName(date: Date, zone: string, locale = 'en-US'): string {

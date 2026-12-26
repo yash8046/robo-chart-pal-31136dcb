@@ -31,20 +31,11 @@
 .replay-phone { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .replay-workspace .replay-phone { padding-left: 0; padding-right: 0; }
 .fno-mobile .replay-phone { height: calc(100dvh - 72px - var(--app-safe-area-inset-top) - var(--app-safe-area-inset-bottom)); }
-.replay-phone .replay-scroll { flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-/* 40px short of a full screen, so the "Option chain" bar always shows under the chart. */
-.replay-phone .replay-stage { display: flex; flex-direction: column; min-height: calc(100% - 40px); }
 .replay-phone .replay-canvas-size { display: flex; flex: 1 1 0; flex-direction: column; height: auto; min-height: 160px; }
 .replay-phone .replay-canvas-size > * { flex: 1 1 0; height: auto; }
-.replay-phone .replay-more { position: sticky; top: 0; z-index: 15; height: 40px; background: hsl(var(--card)); }
-/* Off-screen chain rows skip layout and paint while candles play. */
-.replay-phone .replay-chain { content-visibility: auto; contain-intrinsic-size: auto 900px; }
-/* Fixed px: the installed app's smaller root font shrinks rem widths until "12x" no longer fits. */
-.replay-phone .replay-speed { width: 62px; }
-.replay-phone .replay-speed > button { padding-left: 6px; padding-right: 6px; }
-.replay-phone .replay-dock { flex: 0 0 auto; padding-bottom: 10px; }
-.replay-phone .replay-symbol { width: max-content; min-width: 78px; }
-.replay-phone .replay-symbol button, .replay-phone .replay-speed > button { min-height: 40px; font-family: inherit; font-size: 12px; font-weight: 600; }
+.replay-phone .replay-dock { flex: 0 0 auto; padding-bottom: calc(var(--app-safe-area-inset-bottom) + 12px); }
+/* The pills run under Play on the left and fade out on the right, so it shows that there are more. */
+.replay-pills { mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
 .replay-dock { position: relative; z-index: 20; background: hsl(var(--background) / .98); }
 .fno-workspace .glass-card, .fno-workspace .glass-card-strong { background: var(--replay-surface); box-shadow: var(--replay-inset); border-radius: 8px; }
 .fno-workspace .glass-surface { border-radius: 6px; background: hsl(var(--muted) / .35); box-shadow: none; backdrop-filter: none; }
@@ -55,20 +46,6 @@
 .fno-workspace .replay-canvas-size, .fno-workspace canvas { animation: none; transition: none; }
 @keyframes fno-enter { from { opacity: .6; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .fno-workspace [role=tabpanel], .fno-workspace button { animation: none; transition: none; transform: none; } }
-.replay-positions-sheet {
-  z-index: 200;
-  background: hsl(var(--card) / 0.98);
-}
-.replay-positions-sheet > button:last-child {
-  z-index: 11; /* above the sticky title bar, which otherwise covers it */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  top: 8px;
-  right: 8px;
-}
 .replay-workspace input[type=number] { appearance: textfield; }
 .replay-workspace input::-webkit-inner-spin-button { appearance: none; }
 html.is-native .replay-glass {
@@ -77,36 +54,12 @@ html.is-native .replay-glass {
   -webkit-backdrop-filter: none;
   background: linear-gradient(180deg, hsl(var(--panel-header)), hsl(var(--card)));
 }
-@media (max-width: 767px) {
-  /* Docked to the bottom, so it rises from there instead of the dialog's drop-in from the top. */
-  .replay-positions-sheet.replay-positions-sheet[data-state] {
-    --tw-enter-translate-y: 32px; --tw-exit-translate-y: 32px; --tw-enter-scale: 1; --tw-exit-scale: 1;
-  }
-  .replay-positions-sheet {
-    top: auto;
-    bottom: var(--app-safe-area-inset-bottom);
-    transform: translateX(-50%);
-    width: 100%;
-    max-width: 100%;
-    max-height: min(88dvh, calc(100dvh - var(--app-safe-area-inset-top) - 16px));
-    border-radius: 8px 8px 0 0;
-    padding-bottom: max(24px, var(--app-safe-area-inset-bottom));
-  }
-}
-/* Narrow dock (small phones, sideways side panel): the date shrinks to its icon so the row fits. */
-@media (max-width: 359px), (orientation: landscape) and (max-height: 560px) {
-  .replay-phone .replay-transport .replay-date { display: none; }
-  .replay-phone .replay-transport > button { min-width: 40px; }
-}
-@media (min-width: 768px) { .replay-phone .replay-dock { padding-bottom: 20px; } }
 @media (min-width: 1024px) { .replay-canvas-size { height: 540px; } }
 @media (orientation: landscape) and (max-height: 560px) {
   .replay-canvas-size { height: 65dvh; }
   .replay-workspace { padding-bottom: var(--app-safe-area-inset-bottom); }
   /* Sideways phones: chart left, controls and ticket right. */
   .replay-workspace.replay-phone { flex-direction: row; padding-bottom: 0; }
-  /* The bottom nav is hidden sideways; take back the 72px the terminal keeps for it. */
-  .fno-terminal .replay-phone { height: calc(100% + 72px); }
   .replay-phone .replay-dock { width: 320px; overflow-y: auto; border-top: 0; border-left: 1px solid hsl(var(--border)); }
 }
 /* Android/iOS WebView: backdrop-filter re-rasterizes every frame over the live

@@ -16,7 +16,7 @@ import { toast } from 'sonner';
 import {
   MARKET_LABELS, type MarketId, detectUserTimezone,
   getMarketOpenCloseUtc, MARKET_SESSIONS,
-  getStockMarketSlots, getCryptoScheduledSlots,
+  getStockMarketSlots, getCryptoScheduledSlots, getDerivativeSlots,
   COMMON_TIMEZONES, allTimezones,
 } from '@/lib/marketHours';
 import { requestPushPermission } from '@/lib/pushNotifications';
@@ -25,7 +25,7 @@ import { haptics } from '@/lib/haptics';
 import { isPlausiblePhone, minPhoneDigits } from '@/lib/phoneValidation';
 import BrandWordmark from '@/components/BrandWordmark';
 import { Capacitor } from '@capacitor/core';
-import { PLAN_LIMITS } from '@/hooks/useSubscription';
+import { PLAN_LIMITS, useSubscription } from '@/hooks/useSubscription';
 import { planAdds, planFeatures } from '@/lib/planFeatures';
 
 // Apple 5.1.1(v): phone must be optional on iOS. Required on Android/web.
@@ -79,6 +79,8 @@ const DEFAULT_PREFS: NotifPrefs = {
   selected_notification_markets: ['IN', 'CRYPTO'],
   market_schedule_preferences: {
     IN: { ...DEFAULT_MARKET_SCHEDULE.IN },
+    FNO: { ...DEFAULT_MARKET_SCHEDULE.FNO },
+    MCX: { ...DEFAULT_MARKET_SCHEDULE.MCX },
     US: { ...DEFAULT_MARKET_SCHEDULE.US },
     CRYPTO: { ...DEFAULT_MARKET_SCHEDULE.CRYPTO, limit_executed: true, stop_loss_hit: true, take_profit_hit: true },
   },
@@ -103,8 +105,10 @@ const DEFAULT_PREFS: NotifPrefs = {
 const TOTAL_STEPS = 8; // Welcome, Region, Profile, Markets, NotifConfig, Theme, Permission, Complete
 
 // Map NotificationMarket (region hook) <-> MarketId (notification prefs)
-const toRegionMarkets = (ids: MarketId[]): NotificationMarket[] =>
-  ids.map((m) => (m === 'IN' ? 'IN_STOCKS' : m === 'US' ? 'US_STOCKS' : 'CRYPTO'));
+const REGION_MARKET: Partial<Record<MarketId, NotificationMarket>> = { IN: 'IN_STOCKS', US: 'US_STOCKS', CRYPTO: 'CRYPTO' };
+const toRegionMarkets = (ids: MarketId[]): NotificationMarket[] => ids.flatMap((m) => REGION_MARKET[m] ?? []);
+/** F&O belongs to the Indian market here; Settings can switch each on its own. */
+const withFno = (ids: MarketId[]): MarketId[] => [...ids.filter((m) => m !== 'FNO'), ...(ids.includes('IN') ? ['FNO' as const] : [])];
 
 export default function OnboardingFlow({ onComplete }: { onComplete: () => void }) {
   const navigate = useNavigate();
@@ -204,7 +208,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       user_id: user.id,
       user_timezone: profile.timezone,
       notifications_enabled: next.notifications_enabled,
-      selected_notification_markets: next.selected_notification_markets,
+      selected_notification_markets: withFno(next.selected_notification_markets),
       market_schedule_preferences: next.market_schedule_preferences,
       top_gainers_frequency: next.top_gainers_frequency,
       top_losers_frequency: next.top_losers_frequency,
@@ -935,6 +939,7 @@ function StepNotificationConfig({
   timezone: string;
   onPrefs: (p: Partial<NotifPrefs>) => void;
 }) {
+  const { plan } = useSubscription();
   const setSlot = (market: MarketId, slot: string, v: boolean) => {
     onPrefs({
       market_schedule_preferences: {
@@ -961,7 +966,8 @@ function StepNotificationConfig({
           </div>
           <Row label="Price alerts" desc="When a symbol crosses your set price" checked={prefs.price_alerts} onChange={(v) => onPrefs({ price_alerts: v })} />
           <Row label="Watchlist movers" desc="Any watchlist symbol moving ≥3% today" checked={prefs.watchlist_alerts} onChange={(v) => onPrefs({ watchlist_alerts: v })} />
-          <Row label="Portfolio movers" desc="Paid plans · a holding moves ≥3% (at most hourly)" checked={prefs.portfolio_updates} onChange={(v) => onPrefs({ portfolio_updates: v })} />
+          {/* Part of the paid plans, so a new free account is not offered the switch. */}
+          {plan !== 'starter' && <Row label="Portfolio movers" desc="A holding moves ≥3% (at most hourly)" checked={prefs.portfolio_updates} onChange={(v) => onPrefs({ portfolio_updates: v })} />}
           <Row label="Limit order filled" desc="Your limit BUY/SELL order executes" checked={prefs.limit_filled} onChange={(v) => onPrefs({ limit_filled: v })} />
           <Row label="Stop-loss hit" desc="A stop-loss order triggers" checked={prefs.stop_loss_hit} onChange={(v) => onPrefs({ stop_loss_hit: v })} />
           <Row label="Target / take-profit hit" desc="A take-profit order fills" checked={prefs.take_profit_hit} onChange={(v) => onPrefs({ take_profit_hit: v })} />
@@ -979,7 +985,10 @@ function StepNotificationConfig({
         </div>
 
         {prefs.selected_notification_markets.includes('IN') && (
-          <StockMarketCard market="IN" timezone={timezone} slots={prefs.market_schedule_preferences['IN'] || {}} onSlot={(s, v) => setSlot('IN', s, v)} />
+          <>
+            <StockMarketCard market="IN" timezone={timezone} slots={prefs.market_schedule_preferences['IN'] || {}} onSlot={(s, v) => setSlot('IN', s, v)} />
+            <FnoMarketCard timezone={timezone} slots={prefs.market_schedule_preferences['FNO'] || {}} onSlot={(s, v) => setSlot('FNO', s, v)} />
+          </>
         )}
         {prefs.selected_notification_markets.includes('US') && (
           <StockMarketCard market="US" timezone={timezone} slots={prefs.market_schedule_preferences['US'] || {}} onSlot={(s, v) => setSlot('US', s, v)} />
@@ -1030,6 +1039,21 @@ function StockMarketCard({
           onChange={(v) => onSlot(s.id, v)}
           last={i === slotList.length - 1}
         />
+      ))}
+    </div>
+  );
+}
+
+function FnoMarketCard({ timezone, slots, onSlot }: { timezone: string; slots: Record<string, boolean>; onSlot: (slot: string, v: boolean) => void }) {
+  const list = useMemo(() => getDerivativeSlots('FNO', timezone), [timezone]);
+  return (
+    <div className="rounded-2xl border border-border/50 p-4 bg-card/60">
+      <div className="flex items-center gap-2 mb-3">
+        <span className="text-lg">{MARKET_LABELS.FNO.emoji}</span>
+        <p className="text-[13px] font-bold text-foreground">Futures & options</p>
+      </div>
+      {list.map((s, i) => (
+        <Row key={s.id} label={s.label} desc={s.localTime} checked={!!slots[s.id]} onChange={(v) => onSlot(s.id, v)} last={i === list.length - 1} />
       ))}
     </div>
   );

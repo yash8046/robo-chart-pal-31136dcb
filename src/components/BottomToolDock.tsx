@@ -19,6 +19,7 @@ interface BottomToolDockProps {
   setDrawingMode: (m: DrawingMode) => void;
   drawings: DrawingLine[];
   onClearAll: () => void;
+  onUpdateAllDrawings?: (updates: Pick<DrawingLine, 'visible' | 'locked'>) => void;
   onUndo?: () => void;
   onRedo?: () => void;
   canUndo?: boolean;
@@ -85,7 +86,7 @@ const ITEM_META: Record<DockItemId, { icon: any; label: string }> = {
 };
 
 export default function BottomToolDock({
-  drawingMode, setDrawingMode, drawings, onClearAll, onUndo, onRedo, canUndo, canRedo,
+  drawingMode, setDrawingMode, drawings, onClearAll, onUpdateAllDrawings, onUndo, onRedo, canUndo, canRedo,
   indicatorsCount, onOpenIndicators,
   alertsCount, onOpenAlerts,
   magnetMode, onToggleMagnet,
@@ -752,6 +753,9 @@ export default function BottomToolDock({
           onRedo={onRedo}
           canUndo={canUndo}
           canRedo={canRedo}
+          drawings={drawings}
+          onUpdateAll={onUpdateAllDrawings}
+          onClearAll={onClearAll}
           isPinned={isPinned}
           togglePin={togglePin}
         />

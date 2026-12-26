@@ -52,18 +52,25 @@ export default function AnimatedNumber({
     // until a real quote arrives. Then tween from prev → new and persist.
     if (!isUsable(value, !!cacheKey)) return;
 
+    if (cacheKey) setLastPrice(cacheKey, value);
+
     const prev = prevRef.current;
     if (prev === value) return;
 
-    if (cacheKey) setLastPrice(cacheKey, value);
+    // The first price is shown at once. Counting up from 0 showed prices that never existed.
+    if (!isUsable(prev, !!cacheKey)) {
+      prevRef.current = value;
+      setDisplay(value);
+      return;
+    }
 
     const start = performance.now();
     const from = prev;
     const to = value;
 
     const animate = (now: number) => {
-      const elapsed = now - start;
-      const progress = Math.min(elapsed / duration, 1);
+      // A frame can carry a time before `start`; without the lower limit the price ran below its old value.
+      const progress = Math.min(Math.max(0, now - start) / duration, 1);
       // ease-out cubic
       const eased = 1 - Math.pow(1 - progress, 3);
       setDisplay(from + (to - from) * eased);
@@ -83,7 +90,8 @@ export default function AnimatedNumber({
     };
   }, [value, duration, cacheKey]);
 
-  const formatted = format ? format(display) : display.toFixed(2);
+  // A price that never arrived is a dash, not ₹0.00.
+  const formatted = !isUsable(display, !!cacheKey) ? '—' : format ? format(display) : display.toFixed(2);
 
   return <span className={className}>{formatted}</span>;
 }

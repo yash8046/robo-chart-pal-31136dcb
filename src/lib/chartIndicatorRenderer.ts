@@ -33,39 +33,36 @@ import { PACK_300 } from './indicatorPack300';
 import { PACK_400 } from './indicatorPack400';
 import { PACK_500 } from './indicatorPack500';
 
-// Per-pane scaleMargins. We stack oscillators in their own bottom pane.
-const OSC_MARGINS = { top: 0.72, bottom: 0.02 };
- // matches existing volume series
+/** One line of an indicator, worked out but not drawn yet. */
+export interface IndicatorPlot { title: string; color: string; width: number; style: number; /** Oscillators share the pane of their type; price lines have none. */ pane?: string; data: { time: unknown; value: number }[] }
 
-const mkLine = (chart: IChartApi, color: string, title: string, paneId?: string, dash = false): ISeriesApi<'Line'> => {
-  const s = chart.addSeries(LineSeries, {
-    color, lineWidth: 1, title,
-    lineStyle: dash ? 2 : 0,
-    ...(paneId ? { priceScaleId: paneId } : {}),
-    lastValueVisible: true, priceLineVisible: false,
-  } as any);
-  if (paneId && paneId.startsWith('osc-')) {
-    try { s.priceScale().applyOptions({ scaleMargins: OSC_MARGINS }); } catch {}
-  }
-  return s;
+/** Takes the place of the chart while the values are worked out, and keeps what would have been drawn. */
+class PlotRecorder {
+  plots: IndicatorPlot[] = [];
+}
+interface PlotLine { setData: (data: IndicatorPlot['data']) => void; applyOptions: (o: { lineWidth?: number; lineStyle?: number }) => void }
+
+const mkLine = (chart: PlotRecorder, color: string, title: string, paneId?: string, dash = false): PlotLine => {
+  const plot: IndicatorPlot = { title, color, width: 1, style: dash ? 2 : 0, pane: paneId, data: [] };
+  chart.plots.push(plot);
+  return {
+    setData: data => { plot.data = data; },
+    applyOptions: o => { if (o.lineWidth) plot.width = o.lineWidth; if (o.lineStyle !== undefined) plot.style = o.lineStyle; },
+  };
 };
 
 const mapData = (vals: number[], candles: OHLCV[]) =>
   vals.map((v, i) => ({ time: candles[i].time as any, value: v })).filter(d => Number.isFinite(d.value));
 
-// Render ONE indicator and return all series created (so we can remove them later).
-export function renderOneIndicator(
-  chart: IChartApi,
-  ind: IndicatorConfig,
-  candles: OHLCV[],
-): ISeriesApi<any>[] {
+/** Values of one indicator for these candles. Pure: the chart is not touched. */
+export function indicatorPlots(ind: Pick<IndicatorConfig, 'type' | 'params' | 'color'>, candles: OHLCV[]): IndicatorPlot[] {
   const def = INDICATOR_INDEX[ind.type];
-  if (!def) return [];
+  if (!def || !candles.length) return [];
+  const chart = new PlotRecorder();
   const closes = candles.map(c => c.close);
   const p = ind.params || {};
   const pane = `osc-${ind.type}`; // share pane across same-type indicators
-  const series: ISeriesApi<any>[] = [];
-  const push = (s: ISeriesApi<any>) => { series.push(s); return s; };
+  const push = (s: PlotLine) => s;
 
   try {
     switch (ind.type) {
@@ -441,32 +438,86 @@ export function renderOneIndicator(
       }
     }
   } catch (err) {
-    console.warn('[ChartIndicator] render failed', ind.type, err);
+    console.warn('[ChartIndicator] values failed', ind.type, err);
   }
-  return series;
+  return chart.plots;
 }
 
-// Diff active list against existing series map. Adds new, removes stale.
-export function syncIndicators(
-  chart: IChartApi,
-  indicators: IndicatorConfig[],
-  candles: OHLCV[],
-  seriesMap: Map<string, ISeriesApi<any>[]>,
-) {
-  const activeIds = new Set(indicators.map(i => i.id));
+/** What stands on a chart for one indicator. */
+interface DrawnIndicator { key: string; lines: { series: ISeriesApi<'Line'>; last: IndicatorPlot['data'] }[] }
+export type IndicatorSeriesMap = Map<string, DrawnIndicator>;
 
-  // Remove stale
-  for (const [id, arr] of seriesMap) {
-    if (!activeIds.has(id)) {
-      for (const s of arr) { try { chart.removeSeries(s); } catch {} }
-      seriesMap.delete(id);
-    }
+/**
+ * The loaded candles with what the live price did to them since: the open candle ends at the price of now,
+ * and candles that began after loading are there too. The line has to end where the last candle ends.
+ */
+export function withLiveCandles(bars: OHLCV[], shown: readonly { time: unknown; open: number; high: number; low: number; close: number }[]): OHLCV[] {
+  const last = bars[bars.length - 1];
+  if (!last) return bars;
+  let from = shown.length;
+  while (from > 0 && Number(shown[from - 1].time) >= Number(last.time)) from--;
+  const live = shown.slice(from);
+  if (!live.length || (live.length === 1 && live[0].close === last.close)) return bars;
+  return [...bars.slice(0, -1), ...live.map((b, i) => ({ time: Number(b.time), open: b.open, high: b.high, low: b.low, close: b.close, volume: i === 0 ? last.volume : 0 }))];
+}
+
+/** Levels traders read an oscillator by. */
+const GUIDES: Record<string, number[]> = { rsi: [70, 30], stochrsi: [80, 20], stoch: [80, 20], kdj: [80, 20], mfi: [80, 20], cci: [100, -100], willr: [-20, -80], macd: [0], cmf: [0], momentum: [0], roc: [0] };
+/** Part of the chart height for each oscillator; the candles stay the largest part on a phone. */
+const PANE_SHARE = 0.26;
+
+/** The pane of this oscillator type, a new one below the others when it has none yet. */
+function paneFor(chart: IChartApi, drawn: IndicatorSeriesMap, type: string): number {
+  for (const [, d] of drawn) if (d.key.startsWith(`${type}|`) && d.lines[0]) return d.lines[0].series.getPane().paneIndex();
+  return chart.panes().length;
+}
+
+function draw(chart: IChartApi, drawn: IndicatorSeriesMap, ind: IndicatorConfig, key: string, plots: IndicatorPlot[]): DrawnIndicator {
+  const type = ind.type, own = plots.some(p => p.pane), pane = own ? paneFor(chart, drawn, type) : 0, fresh = own && pane === chart.panes().length;
+  const lines = plots.map((plot, i) => {
+    const series = chart.addSeries(LineSeries, {
+      color: plot.color, title: plot.title, lineWidth: plot.width as 1, lineStyle: plot.style,
+      lastValueVisible: true, priceLineVisible: false, crosshairMarkerVisible: false,
+    }, plot.pane ? pane : 0);
+    series.setData(plot.data as never);
+    if (fresh && i === 0) for (const price of GUIDES[type] ?? []) series.createPriceLine({ price, color: 'rgba(148,163,184,0.45)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' });
+    return { series, last: plot.data };
+  });
+  if (fresh) {
+    // The library's own divider is nearly white, also on the dark chart.
+    chart.applyOptions({ layout: { panes: { separatorColor: 'rgba(148,163,184,0.28)', separatorHoverColor: 'rgba(148,163,184,0.18)' } } });
+    chart.panes()[pane]?.setStretchFactor(PANE_SHARE);
+    chart.panes()[0]?.setStretchFactor(1);
   }
+  return { key, lines };
+}
 
-  // Add new
+const sameStart = (a: IndicatorPlot['data'], b: IndicatorPlot['data']) => a.length > 1 && b.length >= a.length && a[0].time === b[0].time && a[a.length - 1].time === b[a.length - 1].time && a[a.length - 2].value === b[a.length - 2].value;
+
+/**
+ * Brings the chart in line with the chosen indicators and the candles of this moment. A changed length,
+ * another timeframe and every new candle count; before, an indicator was worked out once and never again.
+ * When only the end is new, only the end is sent to the chart, which is what a phone feels on every tick.
+ */
+export function syncIndicators(chart: IChartApi, indicators: IndicatorConfig[], candles: OHLCV[], drawn: IndicatorSeriesMap) {
+  const active = new Set(indicators.map(i => i.id));
+  const drop = (id: string) => {
+    for (const { series } of drawn.get(id)?.lines ?? []) { try { chart.removeSeries(series); } catch { /* gone with the chart */ } }
+    drawn.delete(id);
+  };
+  for (const id of [...drawn.keys()]) if (!active.has(id)) drop(id);
+
   for (const ind of indicators) {
-    if (seriesMap.has(ind.id)) continue;
-    const arr = renderOneIndicator(chart, ind, candles);
-    if (arr.length) seriesMap.set(ind.id, arr);
+    const key = `${ind.type}|${JSON.stringify(ind.params)}|${ind.color}`;
+    const plots = indicatorPlots(ind, candles), old = drawn.get(ind.id);
+    if (old && (old.key !== key || old.lines.length !== plots.length)) drop(ind.id);
+    const now = drawn.get(ind.id);
+    if (!now) { if (plots.length) drawn.set(ind.id, draw(chart, drawn, ind, key, plots)); continue; }
+    plots.forEach((plot, i) => {
+      const line = now.lines[i];
+      if (sameStart(line.last, plot.data)) for (const point of plot.data.slice(line.last.length - 1)) line.series.update(point as never);
+      else line.series.setData(plot.data as never);
+      line.last = plot.data;
+    });
   }
 }

@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, RefreshCw, ShoppingBasket } from 'lucide-react';
 import QuickBasketSheet from '@/components/fno/QuickBasketSheet';
 import { addQuickLeg, useFnoBasket } from '@/lib/fno/basket';
+import { basketLegLimit } from '@/lib/fno/basketPolicy';
+import { useSubscription } from '@/hooks/useSubscription';
 import { toast } from 'sonner';
 import DesktopLayout from '@/components/DesktopLayout';
 import { Button } from '@/components/ui/button';
@@ -34,6 +36,7 @@ import { useChainPrefs } from '@/lib/fno/chainPrefs';
 import { useFnoRealtime } from '@/lib/fno/realtime';
 import { fnoInstrumentOptions, useFnoRuntimeConfig, useFnoSettings } from '@/lib/fno/config';
 import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
+import { useContractPrices, type InstrumentContract } from '@/lib/fno/contractPrices';
 import { saveExpiries, savedNearExpiry } from '@/lib/fno/nearExpiry';
 import { FnoExplainButton } from '@/components/fno/FnoAiInsight';
 import FnoDisabled from '@/components/fno/FnoDisabled';
@@ -81,7 +84,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   // The terminal and strategy builder stay on the practice engine's own quote: it fills their orders.
   const { data, isLoading, isFetching, refetch } = useFnoQuote(symbol, !replay, { preferExchange: tab === 'overview' || tab === 'chain' || tab === 'futures' });
   const quote = data?.status === 'available' ? data.quote : undefined;
-  const [expiryChoice, setExpiry] = useState<string>('');
+  const [expiryChoice, setExpiry] = useState<string>(() => params.get('expiry') ?? '');
   const expiry = quote?.expiries.includes(expiryChoice) ? expiryChoice : quote?.expiries[0] ?? '';
   // Until the quote names the expiries, the chain is asked for with the nearest one of last time.
   const nearExpiry = useMemo(() => savedNearExpiry(symbol), [symbol]);
@@ -93,6 +96,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   const [basketOpen, setBasketOpen] = useState(false);
   const [basketMode, setBasketMode] = useState(false);
   const basketCount = useFnoBasket((s) => s.legs.length);
+  const maxLegs = basketLegLimit(useSubscription().plan);
 
   const liveChain = useFnoLiveChain({ symbol, expiry: expiry || nearExpiry, quote, range, enabled: !replay });
   const liveFutures = useFnoLiveFutures({ symbol, quote, enabled: !replay });
@@ -101,9 +105,18 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   const rows = useMemo(() => liveChain.rows, [liveChain.rows, version]);
   const prevClose = quote?.prevClose ?? null;
   const change = quote && prevClose ? ((quote.spot - prevClose) / prevClose) * 100 : null;
-  const hydratedQuick = quickContract?.symbol === symbol
-    ? liveContract(quickContract, quickContract.expiry ?? expiry, rows, liveFutures.board) ?? quickContract
-    : quickContract;
+  // The loaded chain covers one expiry of one instrument. Every other contract (from the search, a list
+  // or the recent ones) is priced on its own: a row of another expiry would show the wrong price.
+  const inChain = !!quickContract && quickContract.symbol === symbol && (quickContract.type === 'FUT' || quickContract.expiry === expiry);
+  const fromChain = quickContract && inChain && quickContract.type !== 'IDX' ? liveContract(quickContract, expiry, rows, liveFutures.board) : null;
+  const alone: InstrumentContract | null = !quickContract?.expiry || quickContract.type === 'IDX' || fromChain ? null
+    : quickContract.type === 'FUT' ? { instrument: quickContract.symbol, kind: 'future', expiry: quickContract.expiry }
+    : quickContract.strike ? { instrument: quickContract.symbol, kind: 'option', strike: quickContract.strike, optionType: quickContract.type, expiry: quickContract.expiry } : null;
+  const priceOf = useContractPrices(alone ? [alone] : []);
+  const ownPrice = alone ? priceOf(alone) : undefined;
+  const indexPrice = quickContract?.type === 'IDX' && quote?.symbol === quickContract.symbol ? { ltp: quote.spot, changePct: change } : null;
+  const hydratedQuick = !quickContract ? null
+    : fromChain ?? (ownPrice ? { ...quickContract, ltp: ownPrice.ltp, changePct: ownPrice.changePercent } : indexPrice ? { ...quickContract, ...indexPrice } : quickContract);
 
   // A watchlist action can target another underlying. Wait for that symbol's
   // authoritative quote before mounting the existing server-priced order ticket.
@@ -135,9 +148,12 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
     // A strike with no trade yet still opens, so its depth can be checked and an order placed.
     if (contract) inspect(contract); else setQuickContract(seed);
   };
+  // /mcx only knows commodities; every other contract belongs to /fno.
+  const outside = (s: string) => !!marketFilter && findInstrument(s)?.kind !== marketFilter;
   const quickTrade = (quickTicket: FnoTicket) => {
     if (!quickContract) return;
     const targetSymbol = quickContract.symbol;
+    if (outside(targetSymbol)) { quickNavigate('trade'); return; }
     if (targetSymbol !== symbol) pickSymbol(targetSymbol);
     setExpiry(quickTicket.expiry);
     setPendingQuickTrade({ symbol: targetSymbol, ticket: quickTicket });
@@ -145,6 +161,13 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   const quickNavigate = (destination: 'chain' | 'trade') => {
     if (!quickContract) return;
     const target = quickContract;
+    if (outside(target.symbol)) {
+      const next = new URLSearchParams({ symbol: target.symbol, tab: destination, kind: target.type === 'FUT' ? 'futures' : 'options' });
+      if (target.expiry) next.set('expiry', target.expiry);
+      if (target.strike != null && (target.type === 'CE' || target.type === 'PE')) { next.set('strike', String(target.strike)); next.set('side', target.type); }
+      navigate(`/fno?${next}`);
+      return;
+    }
     if (target.symbol !== symbol) pickSymbol(target.symbol);
     if (target.expiry) setExpiry(target.expiry);
     setParams(current => {
@@ -165,8 +188,8 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   const contractSheet = (
     <FnoContractSheet
       contract={hydratedQuick}
-      source={quickContract?.symbol === symbol ? (quickContract.type === 'FUT' ? liveFutures.source : liveChain.source) : undefined}
-      sourceMessage={quickContract?.symbol === symbol ? (quickContract.type === 'FUT' ? liveFutures.message : liveChain.message) : undefined}
+      source={fromChain ? (quickContract?.type === 'FUT' ? liveFutures.source : liveChain.source) : ownPrice || indexPrice ? 'live' : undefined}
+      sourceMessage={fromChain ? (quickContract?.type === 'FUT' ? liveFutures.message : liveChain.message) : undefined}
       onClose={() => setQuickContract(null)}
       onTrade={quickTrade}
       onOpenChain={tab === 'chain' ? undefined : () => quickNavigate('chain')}
@@ -177,6 +200,9 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   if (!settings.enabled) return <FnoDisabled />;
   if (!inst) return <DesktopLayout><p className="p-4 text-muted-foreground">No instruments available.</p></DesktopLayout>;
 
+  const back = () => (params.get('from') === 'tools' ? navigate('/tools') : open('overview'));
+  // Replay is opened from Stocks, Tools and F&O, so it goes back to where it came from.
+  const leaveReplay = () => { if (window.history.state?.idx > 0) navigate(-1); else back(); };
   // Mobile: overview hub by default; Trade/Replay open the chart terminal; other tools are dedicated screens.
   const pickSymbol = (v: string) => { setExpiry(''); set({ symbol: v }); };
   const exploreProps = {
@@ -224,7 +250,8 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
         navigate(`/mcx?symbol=${encodeURIComponent(v)}`);
         return;
       }
-      set({ symbol: v });
+      // The strike in the address belongs to the contract that was open before.
+      setParams(current => { const next = new URLSearchParams(current); next.set('symbol', v); for (const key of ['strike', 'side', 'expiry']) next.delete(key); return next; }, { replace: true });
     };
     const terminal = (
       <FnoTerminalLayout
@@ -246,6 +273,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
               onSymbolChange={v => set({ symbol: v })}
               initialKind={params.get('kind') === 'options' ? 'options' : 'futures'}
               initialSessionId={params.get('session')}
+              onBack={leaveReplay}
             />
           }
           expiry={expiry}
@@ -261,9 +289,9 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
     );
     // Mobile renders bare; desktop wraps in DesktopLayout so the sidebar/
     // nav chrome still appears around it.
-    return isMobile ? terminal : <DesktopLayout>{terminal}</DesktopLayout>;
+    const screen = <>{terminal}<FnoTradeSheet ticket={ticket} quote={quote} onClose={() => setTicket(null)} />{contractSheet}</>;
+    return isMobile ? screen : <DesktopLayout>{screen}</DesktopLayout>;
   }
-  const back = () => (params.get('from') === 'tools' ? navigate('/tools') : open('overview'));
   if (isMobile && tab === 'chain') {
     return (
       <>
@@ -282,6 +310,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
           onExpiryChange={setExpiry}
           liveChain={liveChain}
           onPick={inspectOption}
+          onInspect={inspect}
           tradingKill={settings.tradingKill}
           aiEnabled={settings.aiEnabled}
         />
@@ -333,7 +362,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   const sectionMeta = FNO_SECTIONS.find(x => x.id === tab);
   const showExpiries = (tab === 'chain' || tab === 'strategy') && quote;
   const quickAdd = (type: 'CE' | 'PE', strike: number, side: 'buy' | 'sell', ltp: number) => {
-    const r = addQuickLeg({ symbol, expiry, kind: 'option', optionType: type, strike, side, snapPrice: ltp });
+    const r = addQuickLeg({ symbol, expiry, kind: 'option', optionType: type, strike, side, snapPrice: ltp }, maxLegs);
     if (!r.ok) toast.error(r.reason ?? 'Could not add to basket');
   };
 
